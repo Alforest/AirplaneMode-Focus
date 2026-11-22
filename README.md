@@ -506,3 +506,17 @@ still credits only the registered flight duration. No database migration is need
 Pause, resume, end, refresh, save/return, and owner-isolation cases are covered by
 `npm run test:recovery`. `flight_paused` and `flight_pause_resumed` describe pauses;
 `flight_resumed` continues to describe returning to a saved flight.
+
+## Live Study Map
+
+Open `/flightmap/` directly. Apply
+[`202611220001_live_study_flights.sql`](supabase/migrations/202611220001_live_study_flights.sql)
+in the existing Supabase project before deploying the frontend. The page uses the
+existing public Supabase and Mapbox environment variables.
+
+Running guest and signed-in study flights are shared automatically. The public
+feed exposes only airport codes, session timing, and a temporary flight ID. Open
+the map in a second browser while a session is running to verify it appears.
+Pause the session to verify it disappears, then resume to verify it returns.
+The page polls every five seconds and animates positions locally. If a browser
+closes or loses its connection, its flight drops off within 90 seconds.
