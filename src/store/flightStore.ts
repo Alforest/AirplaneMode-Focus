@@ -27,6 +27,8 @@ interface FlightState {
   sessionId: string | null;
   flightInfo: FlightInfo | null;
   speedMultiplier: number;
+  pausedAt: number | null;
+  pausedMs: number;
   sessionOwner: string | null;
   completedAt: number | null;
   challengeEligible: boolean;
@@ -45,6 +47,8 @@ interface FlightState {
   selectFlight: (departure: Airport, flight: BoardFlight, source?: 'departures_board' | 'landing_board') => void;
   startFlight: () => void;
   landFlight: () => void;
+  pauseFlight: () => void;
+  resumeFlight: () => void;
   setSpeedMultiplier: (multiplier: number) => void;
   toggleDevChrome: () => void;
   reset: () => void;
@@ -60,6 +64,8 @@ export const useFlightStore = create<FlightState>((set, get) => ({
   sessionId: null,
   flightInfo: null,
   speedMultiplier: 1,
+  pausedAt: null,
+  pausedMs: 0,
   sessionOwner: null,
   completedAt: null,
   challengeEligible: false,
@@ -70,7 +76,7 @@ export const useFlightStore = create<FlightState>((set, get) => ({
     if (state.sessionOwner === owner && (state.phase === 'tracker' || state.phase === 'landed')) return;
     const savedFlight = readActiveFlight(owner);
     if (state.sessionOwner && state.sessionOwner !== owner) {
-      set({ phase: 'landing', departure: null, destination: null, flightInfo: null, sessionId: null, startTime: null, sessionOwner: null, completedAt: null, challengeEligible: false, speedMultiplier: 1, savedFlight });
+      set({ phase: 'landing', departure: null, destination: null, flightInfo: null, sessionId: null, startTime: null, sessionOwner: null, completedAt: null, challengeEligible: false, speedMultiplier: 1, pausedAt: null, pausedMs: 0, savedFlight });
     } else set({ savedFlight });
   },
   resumeSavedFlight: () => {
@@ -81,8 +87,8 @@ export const useFlightStore = create<FlightState>((set, get) => ({
     const current = readActiveFlight(owner);
     if (!current || current.sessionId !== saved.sessionId) { set({ savedFlight: current }); return; }
     restoreChallengeFlight(current.sessionId, owner, current.challengeEligible);
-    set({ phase: current.phase, departure: current.departure, destination: current.destination, flightInfo: current.flightInfo, durationMinutes: current.durationMinutes, startTime: current.startTime, speedMultiplier: current.speedMultiplier, sessionId: current.sessionId, sessionOwner: owner, completedAt: current.completedAt, challengeEligible: current.challengeEligible, savedFlight: null });
-    track('flight_resumed', { ...engagementProps(), elapsed_minutes: Math.floor(flightElapsed(current.startTime, current.durationMinutes, current.speedMultiplier).elapsed / 60000) });
+    set({ phase: current.phase, departure: current.departure, destination: current.destination, flightInfo: current.flightInfo, durationMinutes: current.durationMinutes, startTime: current.startTime, speedMultiplier: current.speedMultiplier, pausedAt: current.pausedAt ?? null, pausedMs: current.pausedMs ?? 0, sessionId: current.sessionId, sessionOwner: owner, completedAt: current.completedAt, challengeEligible: current.challengeEligible, savedFlight: null });
+    track('flight_resumed', { ...engagementProps(), elapsed_minutes: Math.floor(flightElapsed(current.startTime, current.durationMinutes, current.speedMultiplier, Date.now(), current.pausedAt, current.pausedMs).elapsed / 60000) });
     if (current.phase === 'landed' && current.challengeEligible) void completeChallengeFlight(current.sessionId);
   },
   suspendFlight: () => {
@@ -91,7 +97,7 @@ export const useFlightStore = create<FlightState>((set, get) => ({
     const savedFlight = readActiveFlight(state.sessionOwner);
     if (!savedFlight || savedFlight.sessionId !== state.sessionId) { set({ recoveryAvailable: false }); return; }
     track('flight_saved_for_later', { ...engagementProps() });
-    set({ phase: 'landing', departure: null, destination: null, flightInfo: null, sessionId: null, startTime: null, sessionOwner: null, savedFlight });
+    set({ phase: 'landing', departure: null, destination: null, flightInfo: null, sessionId: null, startTime: null, sessionOwner: null, pausedAt: null, pausedMs: 0, savedFlight });
   },
   discardSavedFlight: () => {
     const saved = get().savedFlight;
@@ -141,15 +147,33 @@ export const useFlightStore = create<FlightState>((set, get) => ({
     if (previous) { clearActiveFlight(previous.owner, previous.sessionId); forgetChallengeFlight(previous.sessionId); }
     const sessionId = crypto.randomUUID();
     const sessionOwner = useAuthStore.getState().user?.id ?? 'guest';
-    set({ startTime: Date.now(), sessionId, sessionOwner, savedFlight: null, completedAt: null, challengeEligible: false, phase: 'tracker' });
+    set({ startTime: Date.now(), sessionId, sessionOwner, savedFlight: null, completedAt: null, challengeEligible: false, pausedAt: null, pausedMs: 0, phase: 'tracker' });
     if (get().speedMultiplier === 1) registerChallengeFlight(sessionId, durationMinutes, () => {
       const state = get();
       if (state.sessionId === sessionId && state.sessionOwner === sessionOwner) set({ challengeEligible: true });
       else markActiveChallenge(sessionOwner, sessionId);
     });
   },
+  pauseFlight: () => {
+    const state = get();
+    if (state.phase !== 'tracker' || state.startTime === null || state.pausedAt !== null) return;
+    const now = Date.now();
+    if (flightElapsed(state.startTime, state.durationMinutes, state.speedMultiplier, now, null, state.pausedMs).remaining === 0) {
+      state.landFlight();
+      return;
+    }
+    set({ pausedAt: Math.max(now, state.startTime + state.pausedMs) });
+    track('flight_paused', { ...engagementProps(), ...routeProps(state.departure, state.destination, state.durationMinutes) });
+  },
+  resumeFlight: () => {
+    const state = get();
+    if (state.phase !== 'tracker' || state.pausedAt === null) return;
+    const pauseMs = Math.max(0, Date.now() - state.pausedAt);
+    set({ pausedAt: null, pausedMs: state.pausedMs + pauseMs });
+    track('flight_pause_resumed', { ...engagementProps(), pause_seconds: Math.round(pauseMs / 1000) });
+  },
   landFlight: () => {
-    if (get().phase !== 'tracker') return;
+    if (get().phase !== 'tracker' || get().pausedAt !== null) return;
     const { departure, destination, durationMinutes, flightInfo } = get();
     track('flight_completed', {
       ...engagementProps(),
@@ -157,8 +181,8 @@ export const useFlightStore = create<FlightState>((set, get) => ({
       airline: flightInfo?.airline,
     });
     const { sessionId, speedMultiplier } = get();
-    const { startTime } = get();
-    const completedAt = startTime ? Math.min(Date.now(), startTime + durationMinutes * 60000 / speedMultiplier) : Date.now();
+    const { startTime, pausedMs } = get();
+    const completedAt = startTime ? Math.min(Date.now(), startTime + pausedMs + durationMinutes * 60000 / speedMultiplier) : Date.now();
     set({ phase: 'landed', completedAt });
     if (sessionId && speedMultiplier === 1) void completeChallengeFlight(sessionId);
   },
@@ -168,11 +192,11 @@ export const useFlightStore = create<FlightState>((set, get) => ({
     // Rebase startTime so virtual elapsed time is continuous across the
     // change — otherwise the new multiplier applies retroactively to all
     // wall time and the plane teleports.
-    const { startTime, speedMultiplier } = get();
+    const { startTime, speedMultiplier, pausedAt, pausedMs } = get();
     if (startTime !== null && multiplier !== speedMultiplier) {
-      const now = Date.now();
-      const virtualElapsed = (now - startTime) * speedMultiplier;
-      set({ startTime: now - virtualElapsed / multiplier, speedMultiplier: multiplier });
+      const now = pausedAt ?? Date.now();
+      const virtualElapsed = Math.max(0, now - startTime - pausedMs) * speedMultiplier;
+      set({ startTime: now - pausedMs - virtualElapsed / multiplier, speedMultiplier: multiplier });
     } else {
       set({ speedMultiplier: multiplier });
     }
@@ -180,14 +204,14 @@ export const useFlightStore = create<FlightState>((set, get) => ({
   // Deliberately survives reset() so multi-take recordings stay clean
   toggleDevChrome: () => set((s) => ({ devChromeHidden: !s.devChromeHidden })),
   reset: () => {
-    const { phase, departure, destination, durationMinutes, startTime, sessionId } = get();
+    const { phase, departure, destination, durationMinutes, startTime, sessionId, pausedAt, pausedMs, speedMultiplier } = get();
     if (sessionId && get().sessionOwner) clearActiveFlight(get().sessionOwner!, sessionId);
     if (sessionId && phase !== 'landed') forgetChallengeFlight(sessionId);
     if (phase === 'tracker' && startTime) {
       track('flight_abandoned', {
         ...engagementProps(),
         ...routeProps(departure, destination, durationMinutes),
-        elapsed_minutes: Math.round((Date.now() - startTime) / 60000),
+        elapsed_minutes: Math.round(flightElapsed(startTime, durationMinutes, speedMultiplier, Date.now(), pausedAt, pausedMs).elapsed / 60000),
         via: 'reset',
       });
     }
@@ -201,6 +225,8 @@ export const useFlightStore = create<FlightState>((set, get) => ({
       sessionId: null,
       flightInfo: null,
       speedMultiplier: 1,
+      pausedAt: null,
+      pausedMs: 0,
       sessionOwner: null,
       completedAt: null,
       challengeEligible: false,
@@ -214,6 +240,6 @@ export const useFlightStore = create<FlightState>((set, get) => ({
 // stay on this device and are only offered after that same identity is restored.
 useFlightStore.subscribe(state => {
   if ((state.phase !== 'tracker' && state.phase !== 'landed') || !state.sessionOwner || !state.sessionId || !state.startTime || !state.departure || !state.destination || !state.flightInfo) return;
-  const saved = saveActiveFlight({ version: 1, owner: state.sessionOwner, sessionId: state.sessionId, departure: state.departure, destination: state.destination, durationMinutes: state.durationMinutes, startTime: state.startTime, speedMultiplier: state.speedMultiplier, flightInfo: state.flightInfo, phase: state.phase, completedAt: state.completedAt, challengeEligible: state.challengeEligible });
+  const saved = saveActiveFlight({ version: 1, owner: state.sessionOwner, sessionId: state.sessionId, departure: state.departure, destination: state.destination, durationMinutes: state.durationMinutes, startTime: state.startTime, speedMultiplier: state.speedMultiplier, pausedAt: state.pausedAt, pausedMs: state.pausedMs, flightInfo: state.flightInfo, phase: state.phase, completedAt: state.completedAt, challengeEligible: state.challengeEligible });
   if (state.recoveryAvailable !== saved) useFlightStore.setState({ recoveryAvailable: saved });
 });

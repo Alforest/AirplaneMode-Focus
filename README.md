@@ -397,7 +397,7 @@ tracking. The map loop starts on load without delayed timers; cleanup cancels th
 removes markers/map, and disconnects the resize observer, including StrictMode remounts.
 
 Back (including browser Back while tracking) opens an exit dialog: Keep focusing,
-Save & return to terminal, or End flight without logging. Saving doesn't pause time.
+Save & return to terminal, or End flight without logging. Saving preserves the current running or paused state.
 Refresh/close stores a device-local snapshot and emits `flight_interrupted`, not an
 abandonment. The next visit shows a resume/arrival card after auth resolves. Account
 snapshots are offered only to their original account; guest snapshots remain separate.
@@ -406,7 +406,7 @@ A different account cannot inherit an active timer. This does not sync across de
 Snapshots contain route, boarding information, original/rebased timer, speed, session
 ID, completion time, and confirmed challenge registration. `focusflight-active-flight-v1:`
 keys are scoped per owner. No new Supabase migration is required. Recovery uses wall
-clock elapsed time, not a paused countdown. Arrival after an offline finish logs the
+clock elapsed time with explicit paused intervals excluded. Arrival after an offline finish logs the
 scheduled completion date, not the return date, and cannot claim a later week's goal.
 Completion remains deduplicated by the same session UUID. Challenge recovery never
 creates a new server start: only a previously confirmed registration is eligible;
@@ -486,3 +486,23 @@ event records the outbound support link. Both include `placement`, `copy_version
 homepage footer and completed-flight placements separately. These are exposure and
 outbound-intent events. Use completed contributions and revenue in Buy Me a Coffee
 to assess monetization; the website does not receive payment confirmations.
+
+
+### Pause and end flight controls
+
+The tracker has End flight and Pause flight buttons side by side below Focus Tip.
+Pause freezes the countdown, plane position, and progress; Resume continues from the
+same point. End flight opens confirmation before discarding the unfinished session.
+
+Local recovery records retain `pausedAt` and cumulative `pausedMs` alongside the
+original clock. Older v1 records default to an unpaused clock. A refreshed or saved
+paused flight stays paused until the user explicitly resumes it. Running flights
+continue counting while away. Resume adds only the paused wall time to `pausedMs`,
+so the original session start stays stable and paused minutes earn no focus credit.
+The recorded completion date includes pauses; the focus duration remains the chosen
+flight duration. Challenge registration and deadlines are unchanged, and the server
+still credits only the registered flight duration. No database migration is needed.
+
+Pause, resume, end, refresh, save/return, and owner-isolation cases are covered by
+`npm run test:recovery`. `flight_paused` and `flight_pause_resumed` describe pauses;
+`flight_resumed` continues to describe returning to a saved flight.

@@ -5,6 +5,7 @@ import LandingContent from './components/landing/LandingContent';
 import { initAnalytics, track, routeProps } from './lib/analytics';
 import { initAds } from './lib/ads';
 import { useFlightStore } from './store/flightStore';
+import { flightElapsed } from './lib/activeFlight';
 import './index.css';
 
 initAnalytics();
@@ -14,13 +15,14 @@ initAds();
 // sendBeacon on pagehide). Registered here, not in analytics.ts, to keep
 // analytics free of store imports.
 window.addEventListener('pagehide', () => {
-  const { phase, departure, destination, durationMinutes, startTime } =
+  const { phase, departure, destination, durationMinutes, startTime, speedMultiplier, pausedAt, pausedMs } =
     useFlightStore.getState();
   if (phase !== 'tracker' || !startTime) return;
   track('flight_interrupted', {
     ...routeProps(departure, destination, durationMinutes),
-    elapsed_minutes: Math.round((Date.now() - startTime) / 60000),
+    elapsed_minutes: Math.round(flightElapsed(startTime, durationMinutes, speedMultiplier, Date.now(), pausedAt, pausedMs).elapsed / 60000),
     via: 'pagehide',
+    paused: pausedAt !== null,
     recovery_available: useFlightStore.getState().recoveryAvailable,
   }, { instant: true });
 });

@@ -10,6 +10,9 @@ export interface ActiveFlight {
   durationMinutes: number;
   startTime: number;
   speedMultiplier: number;
+  // Optional for compatibility with recovery records saved before pause existed.
+  pausedAt?: number | null;
+  pausedMs?: number;
   flightInfo: FlightInfo;
   phase: 'tracker' | 'landed';
   completedAt: number | null;
@@ -26,11 +29,13 @@ export function parseActiveFlight(value: unknown, owner: string): ActiveFlight |
     || !validAirport(item.departure) || !validAirport(item.destination)
     || !Number.isInteger(item.durationMinutes) || item.durationMinutes < 1 || item.durationMinutes > 2880
     || !Number.isFinite(item.startTime) || item.startTime <= 0 || ![1, 10, 60, 300].includes(item.speedMultiplier)
+    || (item.pausedAt != null && (!Number.isFinite(item.pausedAt) || item.pausedAt < item.startTime || item.phase === 'landed'))
+    || (item.pausedMs !== undefined && (!Number.isFinite(item.pausedMs) || item.pausedMs < 0))
     || (item.phase === 'landed' && item.completedAt === null)
     || !['tracker', 'landed'].includes(item.phase) || typeof item.challengeEligible !== 'boolean'
     || (item.completedAt !== null && (!Number.isFinite(item.completedAt) || item.completedAt < item.startTime))
     || !item.flightInfo || !['airline', 'flightNumber', 'aircraft', 'seat', 'gate', 'seatClass', 'passengerName', 'terminal'].every(field => typeof item.flightInfo[field as keyof FlightInfo] === 'string')) return null;
-  return item;
+  return { ...item, pausedAt: item.pausedAt ?? null, pausedMs: item.pausedMs ?? 0 };
 }
 export function readActiveFlight(owner: string): ActiveFlight | null {
   try { return parseActiveFlight(JSON.parse(localStorage.getItem(key(owner)) ?? 'null'), owner); } catch { return null; }
@@ -48,8 +53,8 @@ export function markActiveChallenge(owner: string, sessionId: string): void {
   const flight = readActiveFlight(owner);
   if (flight?.sessionId === sessionId) saveActiveFlight({ ...flight, challengeEligible: true });
 }
-export function flightElapsed(startTime: number, minutes: number, multiplier = 1, now = Date.now()) {
+export function flightElapsed(startTime: number, minutes: number, multiplier = 1, now = Date.now(), pausedAt: number | null = null, pausedMs = 0) {
   const total = minutes * 60_000;
-  const elapsed = Math.min(total, Math.max(0, (now - startTime) * multiplier));
+  const elapsed = Math.min(total, Math.max(0, ((pausedAt ?? now) - startTime - pausedMs) * multiplier));
   return { elapsed, remaining: total - elapsed, progress: elapsed / total };
 }

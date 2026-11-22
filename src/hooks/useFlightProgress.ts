@@ -13,20 +13,20 @@ interface FlightProgress {
 }
 
 export function useFlightProgress(): FlightProgress {
-  const { startTime, durationMinutes, landFlight, phase, speedMultiplier } = useFlightStore();
-  const [progress, setProgress] = useState(0);
+  const { startTime, durationMinutes, landFlight, phase, speedMultiplier, pausedAt, pausedMs } = useFlightStore();
+  const [, setProgress] = useState(0);
   const rafRef = useRef<number>(0);
   const hasLanded = useRef(false);
 
   useEffect(() => {
-    if (phase !== 'tracker' || startTime === null) return;
+    if (phase !== 'tracker' || startTime === null || pausedAt !== null) return;
 
     hasLanded.current = false;
 
-    const totalMs = durationMinutes * 60 * 1000;
-
     const tick = () => {
-      const { progress: p } = flightElapsed(startTime, durationMinutes, useFlightStore.getState().speedMultiplier);
+      const state = useFlightStore.getState();
+      if (state.pausedAt !== null) return;
+      const { progress: p } = flightElapsed(startTime, durationMinutes, state.speedMultiplier, Date.now(), null, state.pausedMs);
       setProgress(p);
 
       if (p >= 1 && !hasLanded.current) {
@@ -43,10 +43,10 @@ export function useFlightProgress(): FlightProgress {
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-  }, [startTime, durationMinutes, phase, landFlight]);
+  }, [startTime, durationMinutes, phase, landFlight, pausedAt, pausedMs]);
 
   const totalMs = durationMinutes * 60 * 1000;
-  const elapsed = startTime ? flightElapsed(startTime, durationMinutes, speedMultiplier).elapsed : 0;
+  const { elapsed, progress } = startTime ? flightElapsed(startTime, durationMinutes, speedMultiplier, Date.now(), pausedAt, pausedMs) : { elapsed: 0, progress: 0 };
   const remaining = Math.max(totalMs - elapsed, 0);
 
   return {
@@ -55,6 +55,6 @@ export function useFlightProgress(): FlightProgress {
     remaining,
     elapsedSeconds: Math.floor(elapsed / 1000),
     remainingSeconds: Math.floor(remaining / 1000),
-    status: getFlightStatus(progress, getTimeline(durationMinutes)),
+    status: pausedAt !== null ? 'Paused' : getFlightStatus(progress, getTimeline(durationMinutes)),
   };
 }

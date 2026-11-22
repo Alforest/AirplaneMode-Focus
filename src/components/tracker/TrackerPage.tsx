@@ -77,15 +77,16 @@ const SplitFlapText: React.FC<{ text: string }> = ({ text }) => (
 );
 
 const TrackerPage: React.FC = () => {
-  const { departure, destination, flightInfo, phase, recoveryAvailable } = useFlightStore();
+  const { departure, destination, flightInfo, phase, recoveryAvailable, pausedAt, pauseFlight, resumeFlight } = useFlightStore();
   const [exitOpen, setExitOpen] = useState(false);
+  const [exitIntent, setExitIntent] = useState<'back' | 'end'>('back');
   const challenge = useChallengeFlight();
   const sessionId = useFlightStore(state => state.sessionId);
-  useFlightBackGuard(phase === 'tracker', sessionId, () => setExitOpen(true));
+  useFlightBackGuard(phase === 'tracker', sessionId, () => { setExitIntent('back'); setExitOpen(true); });
 
   return (
     <div className="min-h-screen bg-navy flex flex-col">
-      <FlightExitDialog open={exitOpen} onClose={() => setExitOpen(false)} />
+      <FlightExitDialog open={exitOpen} intent={exitIntent} onClose={() => setExitOpen(false)} />
       {/* Top bar */}
       <motion.header
         initial={{ opacity: 0, y: -20 }}
@@ -117,7 +118,7 @@ const TrackerPage: React.FC = () => {
 
         {/* Right: flight actions and seat, independent of the centered airline. */}
         <div className="flex items-center justify-end gap-3 sm:gap-4 min-w-0">
-          <button type="button" onClick={() => setExitOpen(true)} className="min-h-[44px] shrink-0 rounded-lg border border-gold/20 px-3 text-sm text-gold hover:bg-gold/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold">← Back</button>
+          <button type="button" onClick={() => { setExitIntent('back'); setExitOpen(true); }} className="min-h-[44px] shrink-0 rounded-lg border border-gold/20 px-3 text-sm text-gold hover:bg-gold/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold">← Back</button>
           <div className="hidden sm:block text-right">
             <div className="font-mono text-muted-white/30 text-xs uppercase tracking-widest">Seat</div>
             <div className="font-mono text-gold font-bold">{flightInfo?.seat}</div>
@@ -179,6 +180,12 @@ const TrackerPage: React.FC = () => {
               Phones on airplane mode means fewer interruptions. Stay focused — you're almost there.
             </div>
           </div>
+
+          <div role="group" aria-label="Flight controls" className="grid grid-cols-2 gap-3">
+            <button type="button" disabled={phase !== 'tracker'} onClick={() => { setExitIntent('end'); setExitOpen(true); }} className="min-h-[44px] rounded-xl border border-red-300/25 px-3 py-3 text-sm text-red-200 hover:bg-red-300/10 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-300">End flight</button>
+            <button type="button" disabled={phase !== 'tracker'} onClick={pausedAt !== null ? resumeFlight : pauseFlight} className="min-h-[44px] rounded-xl border border-gold/35 bg-gold/10 px-3 py-3 text-sm text-gold hover:bg-gold/20 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold">{pausedAt !== null ? 'Resume flight' : 'Pause flight'}</button>
+          </div>
+          {pausedAt !== null && <p role="status" className="text-xs leading-relaxed text-gold/80">Flight paused. Your countdown and plane are stopped. Resume when you’re ready; paused time won’t count as focus time.</p>}
 
           {!recoveryAvailable && <p role="status" className="text-xs text-red-300">Recovery is unavailable in this browser. Keep this tab open to finish your session.</p>}
 

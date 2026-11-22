@@ -106,7 +106,7 @@ function fitRouteBounds(map: mapboxgl.Map, arc: [number, number][], duration: nu
 }
 
 const MapView: React.FC = () => {
-  const { departure, destination } = useFlightStore();
+  const { departure, destination, pausedAt } = useFlightStore();
   const [mapStyle, setMapStyle] = useState<MapStyle>('dark');
   const [controlsExpanded, setControlsExpanded] = useState(false);
   const controlsId = React.useId();
@@ -127,6 +127,13 @@ const MapView: React.FC = () => {
     phoneRef.current = isPhone;
     idleFollow.current.cancel();
   }, [isPhone]);
+
+  useEffect(() => {
+    if (pausedAt !== null) {
+      followCamera.current.release();
+      mapRef.current?.stop();
+    }
+  }, [pausedAt]);
 
   const chooseMode = (mode: CameraMode) => {
     const map = mapRef.current;
@@ -155,6 +162,7 @@ const MapView: React.FC = () => {
     let disposed = false;
     let raf = 0;
     let lastPathUpdate = 0;
+    let mapLoaded = false;
     mapboxgl.accessToken = MAPBOX_TOKEN;
     const arc = greatCircleArc(departure.lat, departure.lon, destination.lat, destination.lon, 200);
     arcPointsRef.current = arc;
@@ -162,7 +170,7 @@ const MapView: React.FC = () => {
     const timeline = getTimeline(useFlightStore.getState().durationMinutes);
     const position = (time = Date.now()) => {
       const state = useFlightStore.getState();
-      const progress = state.phase === 'landed' ? 1 : state.startTime ? flightElapsed(state.startTime, state.durationMinutes, state.speedMultiplier, time).progress : 0;
+      const progress = state.phase === 'landed' ? 1 : state.startTime ? flightElapsed(state.startTime, state.durationMinutes, state.speedMultiplier, time, state.pausedAt, state.pausedMs).progress : 0;
       const raw = arcFraction(progress, timeline, totalKm) * (arc.length - 1);
       const low = Math.min(Math.floor(raw), arc.length - 2);
       const fraction = raw - low;
@@ -208,7 +216,7 @@ const MapView: React.FC = () => {
       const svg = plane.getElement().querySelector('svg') as SVGElement | null;
       if (svg) svg.style.transform = `rotate(${Math.atan2(current.to[0] - current.from[0], current.to[1] - current.from[1]) * 180 / Math.PI}deg)`;
       const now = Date.now();
-      if (phoneRef.current && modeRef.current === 'free' && useFlightStore.getState().phase === 'tracker' && !map.isMoving() && idleFollow.current.take(now)) {
+      if (phoneRef.current && modeRef.current === 'free' && useFlightStore.getState().phase === 'tracker' && useFlightStore.getState().pausedAt === null && !map.isMoving() && idleFollow.current.take(now)) {
         followCamera.current.release();
         modeRef.current = 'follow';
         setCameraMode('follow');
@@ -219,17 +227,27 @@ const MapView: React.FC = () => {
         const source = map.getSource('traveled-arc') as mapboxgl.GeoJSONSource | undefined;
         source?.setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: [...arc.slice(0, current.index), current.point] }, properties: {} });
       }
-      if (modeRef.current === 'follow') {
+      if (modeRef.current === 'follow' && useFlightStore.getState().pausedAt === null) {
         followCamera.current.update(map, time => position(time).point, now);
       }
-      raf = requestAnimationFrame(tick);
+      const state = useFlightStore.getState();
+      raf = state.phase === 'tracker' && state.pausedAt === null ? requestAnimationFrame(tick) : 0;
     };
+    // Draw one frozen frame on pause/landing, then release our animation loop.
+    // Mapbox still handles camera gestures; resuming restarts plane updates.
+    const unsubscribe = useFlightStore.subscribe((state, previous) => {
+      if (state.pausedAt === previous.pausedAt && state.phase === previous.phase) return;
+      cancelAnimationFrame(raf);
+      raf = 0;
+      if (mapLoaded && !disposed && (state.phase === 'tracker' || state.phase === 'landed')) tick();
+    });
     map.on('load', () => {
       if (disposed) return;
       layers();
       setLoaded(true);
+      mapLoaded = true;
       fitRouteBounds(map, arc, 0);
-      raf = requestAnimationFrame(tick);
+      tick();
     });
     const resize = new ResizeObserver(() => {
       if (disposed) return;
@@ -240,6 +258,7 @@ const MapView: React.FC = () => {
     return () => {
       disposed = true;
       idleFollow.current.cancel();
+      unsubscribe();
       followCamera.current.release();
       resize.disconnect();
       cancelAnimationFrame(raf);

@@ -13,14 +13,15 @@ export default function ResumeFlightCard() {
     return () => window.clearInterval(timer);
   }, [savedFlight?.sessionId]);
   if (!savedFlight) return null;
-  const { remaining } = flightElapsed(savedFlight.startTime, savedFlight.durationMinutes, savedFlight.speedMultiplier, now);
+  const { remaining } = flightElapsed(savedFlight.startTime, savedFlight.durationMinutes, savedFlight.speedMultiplier, now, savedFlight.pausedAt, savedFlight.pausedMs);
+  const paused = savedFlight.pausedAt != null;
   const arrived = savedFlight.phase === 'landed' || remaining === 0;
   return <aside aria-label="Saved flight" className="mb-5 rounded-xl border border-gold/30 bg-midnight/90 p-4">
-    <p className="font-mono text-xs uppercase tracking-widest text-gold/60">{arrived ? 'Your arrival is waiting' : 'Your flight is still in the air'}</p>
+    <p className="font-mono text-xs uppercase tracking-widest text-gold/60">{arrived ? 'Your arrival is waiting' : paused ? 'Your flight is paused' : 'Your flight is still in the air'}</p>
     <h2 className="mt-2 font-serif text-xl text-gold">{savedFlight.departure.iata} → {savedFlight.destination.iata} · {savedFlight.destination.city}</h2>
-    <p className="mt-2 text-sm text-muted-white/70">{arrived ? 'The timer finished while you were away. Open your arrival to log the completed flight.' : `${formatDuration(Math.ceil(remaining / 60000))} remaining. Your timer kept running while you were away.`}</p>
+    <p className="mt-2 text-sm text-muted-white/70">{arrived ? 'The timer finished while you were away. Open your arrival to log the completed flight.' : `${formatDuration(Math.ceil(remaining / 60000))} remaining. ${paused ? 'Your timer stayed paused while you were away.' : 'Your timer kept running while you were away.'}`}</p>
     <div className="mt-4 flex flex-wrap items-center gap-4">
-      <button type="button" onClick={resumeSavedFlight} className="rounded-lg bg-gold px-4 py-2 text-sm font-semibold text-navy hover:bg-amber focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold">{arrived ? 'View arrival' : 'Resume flight'}</button>
+      <button type="button" onClick={resumeSavedFlight} className="rounded-lg bg-gold px-4 py-2 text-sm font-semibold text-navy hover:bg-amber focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold">{arrived ? 'View arrival' : paused ? 'Return to paused flight' : 'Resume flight'}</button>
       <button type="button" onClick={() => setConfirmEnd(true)} className="text-xs text-muted-white/60 underline underline-offset-4">{savedFlight.phase === 'landed' ? 'Dismiss saved arrival' : 'End saved flight'}</button>
     </div>
     {confirmEnd && <div className="mt-4 border-t border-gold/15 pt-3">
