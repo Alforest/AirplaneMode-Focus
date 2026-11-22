@@ -18,7 +18,7 @@ export function startStudyFlightPublishing() {
       while (pending) {
         pending = false;
         const state = useFlightStore.getState();
-        const { phase, sessionId, departure, destination, startTime, durationMinutes, pausedAt, pausedMs, speedMultiplier } = state;
+        const { phase, sessionId, departure, destination, flightInfo, startTime, durationMinutes, pausedAt, pausedMs, speedMultiplier } = state;
         const active = phase === 'tracker' && pausedAt === null && speedMultiplier === 1;
         if (published && (!active || published.session !== sessionId)) {
           // Serialize removal after any in-flight publish so it cannot resurrect a plane.
@@ -37,6 +37,7 @@ export function startStudyFlightPublishing() {
           p_destination: destination.iata,
           p_duration_ms: durationMinutes * 60000,
           p_remaining_ms: Math.ceil(remaining),
+          p_aircraft: flightInfo?.aircraft || null,
         }).abortSignal(AbortSignal.timeout(8000));
       }
     } finally {
