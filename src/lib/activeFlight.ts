@@ -1,3 +1,4 @@
+import { isRecordedReplay, type RecordedReplay } from '../utils/recordedReplay';
 import type { Airport } from '../data/airports';
 import type { FlightInfo } from '../utils/generateFlightInfo';
 
@@ -17,6 +18,8 @@ export interface ActiveFlight {
   phase: 'tracker' | 'landed';
   completedAt: number | null;
   challengeEligible: boolean;
+  privateSession?: boolean;
+  historicalReplay?: RecordedReplay;
 }
 const key = (owner: string) => `focusflight-active-flight-v1:${owner}`;
 const validAirport = (value: unknown): value is Airport => {
@@ -32,6 +35,8 @@ export function parseActiveFlight(value: unknown, owner: string): ActiveFlight |
     || (item.pausedAt != null && (!Number.isFinite(item.pausedAt) || item.pausedAt < item.startTime || item.phase === 'landed'))
     || (item.pausedMs !== undefined && (!Number.isFinite(item.pausedMs) || item.pausedMs < 0))
     || (item.phase === 'landed' && item.completedAt === null)
+    || (item.privateSession !== undefined && typeof item.privateSession !== 'boolean')
+    || (item.historicalReplay !== undefined && !isRecordedReplay(item.historicalReplay))
     || !['tracker', 'landed'].includes(item.phase) || typeof item.challengeEligible !== 'boolean'
     || (item.completedAt !== null && (!Number.isFinite(item.completedAt) || item.completedAt < item.startTime))
     || !item.flightInfo || !['airline', 'flightNumber', 'aircraft', 'seat', 'gate', 'seatClass', 'passengerName', 'terminal'].every(field => typeof item.flightInfo[field as keyof FlightInfo] === 'string')) return null;

@@ -1,3 +1,5 @@
+import type { RecordedReplay } from '../utils/recordedReplay';
+import { privatePreviewEmail } from '../lib/privatePreview';
 import { ActiveFlight, readActiveFlight, saveActiveFlight, clearActiveFlight, markActiveChallenge, flightElapsed } from '../lib/activeFlight';
 import { useAuthStore } from './authStore';
 import { useHistoryStore } from './historyStore';
@@ -32,13 +34,15 @@ interface FlightState {
   sessionOwner: string | null;
   completedAt: number | null;
   challengeEligible: boolean;
+  privateSession: boolean;
+  historicalReplay: RecordedReplay | null;
   savedFlight: ActiveFlight | null;
   recoveryAvailable: boolean;
   loadSavedFlight: (owner: string) => void;
   resumeSavedFlight: () => void;
   suspendFlight: () => void;
   discardSavedFlight: () => void;
-  /** Dev-only: hides all dev chrome (toolbar, ad placeholder) for clean screen recordings */
+  /** Dev-only: hides the toolbar for clean screen recordings */
   devChromeHidden: boolean;
 
   setPhase: (phase: Phase) => void;
@@ -69,6 +73,8 @@ export const useFlightStore = create<FlightState>((set, get) => ({
   sessionOwner: null,
   completedAt: null,
   challengeEligible: false,
+  privateSession: false,
+  historicalReplay: null,
   savedFlight: null,
   recoveryAvailable: true,
   loadSavedFlight: owner => {
@@ -76,7 +82,7 @@ export const useFlightStore = create<FlightState>((set, get) => ({
     if (state.sessionOwner === owner && (state.phase === 'tracker' || state.phase === 'landed')) return;
     const savedFlight = readActiveFlight(owner);
     if (state.sessionOwner && state.sessionOwner !== owner) {
-      set({ phase: 'landing', departure: null, destination: null, flightInfo: null, sessionId: null, startTime: null, sessionOwner: null, completedAt: null, challengeEligible: false, speedMultiplier: 1, pausedAt: null, pausedMs: 0, savedFlight });
+      set({ phase: 'landing', departure: null, destination: null, flightInfo: null, historicalReplay: null, sessionId: null, startTime: null, sessionOwner: null, completedAt: null, challengeEligible: false, speedMultiplier: 1, pausedAt: null, pausedMs: 0, savedFlight });
     } else set({ savedFlight });
   },
   resumeSavedFlight: () => {
@@ -86,10 +92,12 @@ export const useFlightStore = create<FlightState>((set, get) => ({
     // Re-read so an ended/replaced flight in another tab cannot be resurrected.
     const current = readActiveFlight(owner);
     if (!current || current.sessionId !== saved.sessionId) { set({ savedFlight: current }); return; }
-    restoreChallengeFlight(current.sessionId, owner, current.challengeEligible);
-    set({ phase: current.phase, departure: current.departure, destination: current.destination, flightInfo: current.flightInfo, durationMinutes: current.durationMinutes, startTime: current.startTime, speedMultiplier: current.speedMultiplier, pausedAt: current.pausedAt ?? null, pausedMs: current.pausedMs ?? 0, sessionId: current.sessionId, sessionOwner: owner, completedAt: current.completedAt, challengeEligible: current.challengeEligible, savedFlight: null });
+    const privateSession = Boolean(privatePreviewEmail || current.privateSession || current.historicalReplay);
+    const challengeEligible = !privateSession && current.challengeEligible;
+    restoreChallengeFlight(current.sessionId, owner, challengeEligible);
+    set({ phase: current.phase, departure: current.departure, destination: current.destination, flightInfo: current.flightInfo, durationMinutes: current.durationMinutes, startTime: current.startTime, speedMultiplier: current.speedMultiplier, pausedAt: current.pausedAt ?? null, pausedMs: current.pausedMs ?? 0, sessionId: current.sessionId, sessionOwner: owner, completedAt: current.completedAt, challengeEligible, privateSession, historicalReplay: import.meta.env?.DEV ? current.historicalReplay ?? null : null, savedFlight: null });
     track('flight_resumed', { ...engagementProps(), elapsed_minutes: Math.floor(flightElapsed(current.startTime, current.durationMinutes, current.speedMultiplier, Date.now(), current.pausedAt, current.pausedMs).elapsed / 60000) });
-    if (current.phase === 'landed' && current.challengeEligible) void completeChallengeFlight(current.sessionId);
+    if (current.phase === 'landed' && challengeEligible) void completeChallengeFlight(current.sessionId);
   },
   suspendFlight: () => {
     const state = get();
@@ -97,7 +105,7 @@ export const useFlightStore = create<FlightState>((set, get) => ({
     const savedFlight = readActiveFlight(state.sessionOwner);
     if (!savedFlight || savedFlight.sessionId !== state.sessionId) { set({ recoveryAvailable: false }); return; }
     track('flight_saved_for_later', { ...engagementProps() });
-    set({ phase: 'landing', departure: null, destination: null, flightInfo: null, sessionId: null, startTime: null, sessionOwner: null, pausedAt: null, pausedMs: 0, savedFlight });
+    set({ phase: 'landing', departure: null, destination: null, flightInfo: null, historicalReplay: null, sessionId: null, startTime: null, sessionOwner: null, pausedAt: null, pausedMs: 0, savedFlight });
   },
   discardSavedFlight: () => {
     const saved = get().savedFlight;
@@ -129,6 +137,7 @@ export const useFlightStore = create<FlightState>((set, get) => ({
     set({
       departure,
       boardFlight: flight,
+      historicalReplay: import.meta.env?.DEV ? flight.historicalReplay ?? null : null,
       destination: flight.destination,
       durationMinutes: flight.durationMinutes,
       flightInfo: buildFlightInfo(flight.airline, flight.airlineCode, flight.aircraft, flight.flightNumber.replace(' ', '')),
@@ -147,8 +156,9 @@ export const useFlightStore = create<FlightState>((set, get) => ({
     if (previous) { clearActiveFlight(previous.owner, previous.sessionId); forgetChallengeFlight(previous.sessionId); }
     const sessionId = crypto.randomUUID();
     const sessionOwner = useAuthStore.getState().user?.id ?? 'guest';
-    set({ startTime: Date.now(), sessionId, sessionOwner, savedFlight: null, completedAt: null, challengeEligible: false, pausedAt: null, pausedMs: 0, phase: 'tracker' });
-    if (get().speedMultiplier === 1) registerChallengeFlight(sessionId, durationMinutes, () => {
+    const privateSession = Boolean(privatePreviewEmail || get().historicalReplay);
+    set({ startTime: Date.now(), sessionId, sessionOwner, savedFlight: null, completedAt: null, challengeEligible: false, privateSession, pausedAt: null, pausedMs: 0, phase: 'tracker' });
+    if (!privateSession && get().speedMultiplier === 1) registerChallengeFlight(sessionId, durationMinutes, () => {
       const state = get();
       if (state.sessionId === sessionId && state.sessionOwner === sessionOwner) set({ challengeEligible: true });
       else markActiveChallenge(sessionOwner, sessionId);
@@ -230,6 +240,8 @@ export const useFlightStore = create<FlightState>((set, get) => ({
       sessionOwner: null,
       completedAt: null,
       challengeEligible: false,
+      privateSession: false,
+      historicalReplay: null,
       savedFlight: null,
     });
   },
@@ -240,6 +252,6 @@ export const useFlightStore = create<FlightState>((set, get) => ({
 // stay on this device and are only offered after that same identity is restored.
 useFlightStore.subscribe(state => {
   if ((state.phase !== 'tracker' && state.phase !== 'landed') || !state.sessionOwner || !state.sessionId || !state.startTime || !state.departure || !state.destination || !state.flightInfo) return;
-  const saved = saveActiveFlight({ version: 1, owner: state.sessionOwner, sessionId: state.sessionId, departure: state.departure, destination: state.destination, durationMinutes: state.durationMinutes, startTime: state.startTime, speedMultiplier: state.speedMultiplier, pausedAt: state.pausedAt, pausedMs: state.pausedMs, flightInfo: state.flightInfo, phase: state.phase, completedAt: state.completedAt, challengeEligible: state.challengeEligible });
+  const saved = saveActiveFlight({ version: 1, owner: state.sessionOwner, sessionId: state.sessionId, departure: state.departure, destination: state.destination, durationMinutes: state.durationMinutes, startTime: state.startTime, speedMultiplier: state.speedMultiplier, pausedAt: state.pausedAt, pausedMs: state.pausedMs, flightInfo: state.flightInfo, phase: state.phase, completedAt: state.completedAt, challengeEligible: state.challengeEligible, privateSession: state.privateSession, historicalReplay: state.historicalReplay ?? undefined });
   if (state.recoveryAvailable !== saved) useFlightStore.setState({ recoveryAvailable: saved });
 });

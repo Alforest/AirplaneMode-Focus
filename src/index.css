@@ -316,3 +316,8 @@ select option {
 @media (prefers-reduced-motion: reduce) {
   .weekly-goal-progress::-webkit-progress-value { transition: none; }
 }
+
+.flight-symbol:hover .flight-symbol-tooltip,
+[aria-describedby]:focus .flight-symbol-tooltip {
+  opacity: 1;
+}

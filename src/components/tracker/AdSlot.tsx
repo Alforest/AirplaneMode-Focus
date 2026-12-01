@@ -1,13 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { adClientId, adSlotId, adsEnabled, pushAd } from '../../lib/ads';
 import { track } from '../../lib/analytics';
-import { useFlightStore } from '../../store/flightStore';
 
 // ---------------------------------------------------------------------------
 // AdSlot — the single AdSense unit, tracker sidebar only. Fixed 250×250 so
-// the sidebar never shifts. Renders nothing when ads are off (dev shows a
-// placeholder instead) and collapses entirely when Google returns no fill,
-// so there's never an empty gold-bordered hole mid-flight.
+// the sidebar never shifts. The slot collapses when ads are unavailable.
 // ---------------------------------------------------------------------------
 
 const AD_SIZE = 250;
@@ -16,7 +13,6 @@ const AdSlot: React.FC = () => {
   const insRef = useRef<HTMLModElement>(null);
   const pushed = useRef(false); // StrictMode guard — double push({}) throws
   const [status, setStatus] = useState<'pending' | 'filled' | 'unfilled'>('pending');
-  const devChromeHidden = useFlightStore((s) => s.devChromeHidden);
 
   const live = adsEnabled();
 
@@ -54,33 +50,7 @@ const AdSlot: React.FC = () => {
     };
   }, [live]);
 
-  // Dev / preview without keys: dashed placeholder so the layout stays tunable
-  if (!live) {
-    if (import.meta.env.PROD) return null;
-    if (devChromeHidden) return null; // ` toggle — clean frame for recordings
-    return (
-      <div className="glass-card rounded-xl px-4 py-3">
-        <div className="font-mono text-muted-white/25 text-xs uppercase tracking-widest mb-2 text-center">
-          Advertisement
-        </div>
-        <div
-          className="mx-auto flex items-center justify-center font-mono text-xs text-muted-white/20"
-          style={{
-            width: AD_SIZE,
-            maxWidth: '100%',
-            height: AD_SIZE,
-            border: '1px dashed rgba(240,192,64,0.25)',
-            borderRadius: 6,
-          }}
-        >
-          AD 250×250
-        </div>
-      </div>
-    );
-  }
-
-  // No fill → collapse the whole card
-  if (status === 'unfilled') return null;
+  if (!live || status === 'unfilled') return null;
 
   return (
     <div className="glass-card rounded-xl px-4 py-3 text-center">

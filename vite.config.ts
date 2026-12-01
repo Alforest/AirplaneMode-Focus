@@ -1,8 +1,15 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
+import { aviationPreview } from './scripts/aviationPreview'
+import { stripeBillingState } from './scripts/stripeBillingState'
+import { stripePreview } from './scripts/stripePreview'
 
-export default defineConfig({
-  plugins: [react()],
+export default defineConfig(({ command, mode }) => ({
+  plugins: command === 'serve' ? (() => {
+    const env = loadEnv(mode, '.', '');
+    const billing = stripeBillingState(env);
+    return [react(), aviationPreview(env, billing.hasPremium), stripePreview(env, billing)];
+  })() : [react()],
   // Relative base works at BOTH alforest.github.io/AirplaneMode-Focus/ and
   // focusflight.io — the site keeps working while DNS/custom-domain is set up
   base: './',
@@ -26,4 +33,4 @@ export default defineConfig({
       },
     },
   },
-})
+}))

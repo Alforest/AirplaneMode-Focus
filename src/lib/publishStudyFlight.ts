@@ -1,10 +1,11 @@
+import { privatePreviewEmail } from './privatePreview';
 import { useFlightStore } from '../store/flightStore';
 import { flightElapsed } from './activeFlight';
 import { supabase } from './supabase';
 
 export function startStudyFlightPublishing() {
   const client = supabase;
-  if (!client) return;
+  if (!client || privatePreviewEmail) return;
 
   let published: { session: string; key: string } | undefined;
   let pending = false;
@@ -19,7 +20,7 @@ export function startStudyFlightPublishing() {
         pending = false;
         const state = useFlightStore.getState();
         const { phase, sessionId, departure, destination, flightInfo, startTime, durationMinutes, pausedAt, pausedMs, speedMultiplier } = state;
-        const active = phase === 'tracker' && pausedAt === null && speedMultiplier === 1;
+        const active = !state.privateSession && phase === 'tracker' && pausedAt === null && speedMultiplier === 1;
         if (published && (!active || published.session !== sessionId)) {
           // Serialize removal after any in-flight publish so it cannot resurrect a plane.
           await client.rpc('remove_study_flight', { p_key: published.key }).abortSignal(AbortSignal.timeout(8000));

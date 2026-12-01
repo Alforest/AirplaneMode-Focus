@@ -1,3 +1,5 @@
+import LockedPremium from '../premium/LockedPremium';
+import { PreviewFeature, usePreviewOwner } from '../premium/PrivatePreview';
 import AccountFeedback from './AccountFeedback';
 import { track } from '../../lib/analytics';
 import { useEffect, useRef } from 'react';
@@ -12,6 +14,7 @@ import PersonalStats from './PersonalStats';
 
 export default function AccountDialog() {
   const { isOpen, source, close } = useAccountUI();
+  const previewOwner = usePreviewOwner();
   const user = useAuthStore(state => state.user);
   const { profile, loading, error, load } = useProfileStore();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -59,11 +62,12 @@ export default function AccountDialog() {
         </div>
         <div className="mt-7 space-y-6">
           {user && <>
-            <PersonalStats />
+            {import.meta.env.DEV && previewOwner ? <PreviewFeature feature="passport" /> : <PersonalStats />}
             {loading ? <p role="status" className="text-sm text-muted-white/60">Getting your passport ready…</p> : error && !profile ? <div role="alert" className="rounded-xl border border-gold/15 p-4 text-sm text-muted-white/70">{error} <button type="button" className="text-gold underline" onClick={() => void load()}>Retry</button></div>
               : <ProfileEditor key={user.id} profile={profile} />}
           </>}
           {!user && <div className="grid gap-3 sm:grid-cols-3">{['Your own nickname', 'A home airport', 'Focus stats everywhere'].map(item => <div key={item} className="rounded-xl border border-gold/10 bg-navy/50 p-4 text-sm text-gold/80">{item}</div>)}</div>}
+          {import.meta.env.DEV && <LockedPremium items={['passport']} />}
           <WeeklyGoal />
           <AccountPanel />
           {!user && <PersonalStats />}

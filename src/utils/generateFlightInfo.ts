@@ -19,13 +19,17 @@ export interface RouteCarrier {
   aircraft: string[];
 }
 
-const SEAT_CLASSES = ['Economy', 'Premium Economy', 'Business'];
-const SEAT_ROWS_ECONOMY = [20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32];
-const SEAT_ROWS_PREMIUM = [8, 9, 10, 11, 12, 13, 14, 15];
-const SEAT_ROWS_BUSINESS = [1, 2, 3, 4, 5, 6];
-const SEAT_LETTERS_ECONOMY = ['A', 'B', 'C', 'D', 'E', 'F'];
-const SEAT_LETTERS_PREMIUM = ['A', 'C', 'D', 'F'];
-const SEAT_LETTERS_BUSINESS = ['A', 'D'];
+const SEAT_LAYOUTS = {
+  Economy: { rows: [20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32], letters: ['A', 'B', 'C', 'D', 'E', 'F'] },
+  'Premium Economy': { rows: [8, 9, 10, 11, 12, 13, 14, 15], letters: ['A', 'C', 'D', 'F'] },
+  Business: { rows: [1, 2, 3, 4, 5, 6], letters: ['A', 'D'] },
+};
+const SEAT_CLASSES = Object.keys(SEAT_LAYOUTS) as (keyof typeof SEAT_LAYOUTS)[];
+
+export function getSeatLayout(seatClass: string) {
+  return SEAT_CLASSES.includes(seatClass as keyof typeof SEAT_LAYOUTS)
+    ? SEAT_LAYOUTS[seatClass as keyof typeof SEAT_LAYOUTS] : SEAT_LAYOUTS.Economy;
+}
 
 const GATES = ['A', 'B', 'C', 'D', 'E'];
 const TERMINALS = ['1', '2', '3', 'A', 'B'];
@@ -106,14 +110,8 @@ export function pickCarrier(departureIata: string, destinationIata: string, dist
 export function buildFlightInfo(airline: string, code: string, aircraft: string, flightNumber?: string): FlightInfo {
   const seatClass = pick(SEAT_CLASSES);
 
-  let seat: string;
-  if (seatClass === 'Business') {
-    seat = `${pick(SEAT_ROWS_BUSINESS)}${pick(SEAT_LETTERS_BUSINESS)}`;
-  } else if (seatClass === 'Premium Economy') {
-    seat = `${pick(SEAT_ROWS_PREMIUM)}${pick(SEAT_LETTERS_PREMIUM)}`;
-  } else {
-    seat = `${pick(SEAT_ROWS_ECONOMY)}${pick(SEAT_LETTERS_ECONOMY)}`;
-  }
+  const { rows, letters } = getSeatLayout(seatClass);
+  const seat = `${pick(rows)}${pick(letters)}`;
 
   return {
     airline,

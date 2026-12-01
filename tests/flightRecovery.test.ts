@@ -40,6 +40,32 @@ test('refresh recovery preserves the original route, start, and session ID', () 
   assert.equal(store.getState().sessionId, id);
   assert.equal(flightElapsed(started!, 60).remaining, 30 * 60000);
 });
+test('restoring a private preview flight keeps it private and challenge-ineligible', () => {
+  setup();
+  const saved = readActiveFlight('guest')!;
+  assert.equal(saveActiveFlight({ ...saved, privateSession: true, challengeEligible: true }), true);
+  unload();
+  store.getState().resumeSavedFlight();
+  assert.equal(store.getState().privateSession, true);
+  assert.equal(store.getState().challengeEligible, false);
+  assert.equal(readActiveFlight('guest')?.privateSession, true);
+});
+
+test('recovering a recorded route keeps the session private even with old visibility flags', () => {
+  setup();
+  const saved = readActiveFlight('guest')!;
+  const historicalReplay = { date: '2026-11-15', points: [
+    [1, -73, 40, 0, 1],
+    [2, -72, 41, 0, 1],
+  ] } as const;
+  localStorage.setItem('focusflight-active-flight-v1:guest', JSON.stringify({ ...saved, historicalReplay, privateSession: false, challengeEligible: true }));
+  assert.deepEqual(readActiveFlight('guest')?.historicalReplay, historicalReplay);
+  unload();
+  store.getState().resumeSavedFlight();
+  assert.equal(store.getState().privateSession, true);
+  assert.equal(store.getState().challengeEligible, false);
+});
+
 test('saving and returning does not abandon or replace the flight', () => {
   setup();
   const id = store.getState().sessionId;

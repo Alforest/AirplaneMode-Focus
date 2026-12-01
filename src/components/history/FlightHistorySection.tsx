@@ -1,3 +1,4 @@
+import PrivateCrewPreview from '../premium/PrivateCrewPreview';
 import React, { Suspense, lazy } from 'react';
 import { motion } from 'framer-motion';
 import { useHistoryStore } from '../../store/historyStore';
@@ -88,28 +89,22 @@ const FlightHistorySection: React.FC = () => {
           </div>
         </div>
 
+        {import.meta.env.DEV && <PrivateCrewPreview />}
+
         {/* Recent flights */}
         {flights.length > 0 && (
-          <div
-            style={{
-              background: '#030508',
-              border: '1px solid rgba(240,192,64,0.08)',
-              borderRadius: 10,
-              padding: '1.25rem',
-            }}
-          >
-            <div style={{
-              fontFamily: "'JetBrains Mono',monospace",
-              fontSize: '0.68rem',
-              color: 'rgba(208,216,232,0.2)',
-              letterSpacing: '0.14em',
-              textTransform: 'uppercase',
-              marginBottom: '0.5rem',
-            }}>
-              Recent Flights
+          <details className="group rounded-[10px] border border-gold/10 bg-[#030508]">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-[10px] px-5 py-3 font-mono text-xs uppercase tracking-widest text-muted-white/70 hover:text-gold focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold [&::-webkit-details-marker]:hidden">
+              <span>Recent Flights</span>
+              <span className="flex items-center gap-3">
+                <span className="text-muted-white/50">{flights.length}</span>
+                <span aria-hidden="true" className="text-gold transition-transform group-open:rotate-180">⌄</span>
+              </span>
+            </summary>
+            <div className="border-t border-gold/10 p-4 sm:px-5">
+              <RecentFlights />
             </div>
-            <RecentFlights />
-          </div>
+          </details>
         )}
 
       </div>

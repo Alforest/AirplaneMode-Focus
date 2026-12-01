@@ -9,8 +9,9 @@ function formatCountdown(seconds: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-const StudyTimer: React.FC = () => {
-  const { progress, remainingSeconds, status } = useFlightProgress();
+export type TimerDisplay = { progress: number; remainingSeconds: number; status: string };
+
+export function TimerFace({ progress, remainingSeconds, status }: TimerDisplay) {
 
   const circumference = 2 * Math.PI * 54;
   const strokeDashoffset = circumference * (1 - progress);
@@ -69,4 +70,6 @@ const StudyTimer: React.FC = () => {
   );
 };
 
-export default StudyTimer;
+export default function StudyTimer() {
+  return <TimerFace {...useFlightProgress()} />;
+}

@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { motion } from 'framer-motion';
 import { useHistoryStore } from '../../store/historyStore';
 import { formatDuration } from '../../utils/flightCalculations';
 
@@ -25,18 +24,14 @@ const RecentFlights: React.FC = () => {
   return (
     <div>
       {/* List */}
-      <div className="divide-y divide-gold/5">
-        {flights.slice(0, 8).map((flight, i) => {
+      <div role="region" aria-label="Completed flights" tabIndex={0}
+        className="max-h-[min(60dvh,26rem)] divide-y divide-gold/5 overflow-y-auto overscroll-contain rounded-md pr-2 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold">
+        {flights.map(flight => {
           const date = new Date(flight.date);
           const dateStr = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
           return (
-            <motion.div
-              key={flight.id}
-              initial={{ opacity: 0, x: -10 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.35, delay: i * 0.05 }}
+            <div key={flight.id}
               className="group flex items-center gap-4 py-3.5 px-1 hover:bg-gold/[0.03] transition-colors duration-150"
               style={{ borderLeft: '2px solid transparent' }}
               onMouseEnter={e => (e.currentTarget.style.borderLeftColor = 'rgba(240,192,64,0.3)')}
@@ -67,7 +62,7 @@ const RecentFlights: React.FC = () => {
                   <div className="font-mono text-muted-white/20 text-xs">{flight.flightNumber}</div>
                 </div>
               </div>
-            </motion.div>
+            </div>
           );
         })}
       </div>

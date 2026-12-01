@@ -1,3 +1,7 @@
+import type { Airport } from '../../data/airports';
+import type { SharedFlightPosition } from '../../types/sharedFlight';
+import { usePreviewOwner } from '../premium/PrivatePreview';
+import { replaySegment } from '../../utils/recordedReplay';
 import React, { useEffect, useRef, useState } from 'react';
 import mapboxgl from 'mapbox-gl';
 import { createFollowCamera, createIdleFollow } from '../../utils/followCamera';
@@ -18,7 +22,7 @@ const STYLES = {
 
 type MapStyle = keyof typeof STYLES;
 
-function addLayers(map: mapboxgl.Map, arc: [number, number][], currentIdx: number, style: MapStyle = 'dark') {
+function addLayers(map: mapboxgl.Map, arc: [number, number][], currentIdx: number, style: MapStyle = 'dark', trail?: [number, number][]) {
   const sat = style === 'satellite';
 
   map.addSource('full-arc', {
@@ -43,11 +47,11 @@ function addLayers(map: mapboxgl.Map, arc: [number, number][], currentIdx: numbe
 
   map.addSource('traveled-arc', {
     type: 'geojson',
-    data: {
+    data: trail && trail.length < 2 ? { type: 'FeatureCollection', features: [] } : {
       type: 'Feature',
       geometry: {
         type: 'LineString',
-        coordinates: arc.slice(0, Math.max(currentIdx + 1, 1)),
+        coordinates: trail ?? arc.slice(0, Math.max(currentIdx + 1, 1)),
       },
       properties: {},
     },
@@ -105,8 +109,18 @@ function fitRouteBounds(map: mapboxgl.Map, arc: [number, number][], duration: nu
   });
 }
 
-const MapView: React.FC = () => {
-  const { departure, destination, pausedAt } = useFlightStore();
+const MapView: React.FC<{ live?: { departure: Airport; destination: Airport; position?: SharedFlightPosition } }> = ({ live }) => {
+  const stored = useFlightStore();
+  const departure = live?.departure ?? stored.departure;
+  const destination = live?.destination ?? stored.destination;
+  const pausedAt = live ? null : stored.pausedAt;
+  const liveMode = !!live;
+  const observation = useRef(live?.position);
+  observation.current = live?.position;
+  const previewOwner = usePreviewOwner();
+  const storedReplay = useFlightStore(state => import.meta.env.DEV && previewOwner === state.sessionOwner && previewOwner
+    ? state.historicalReplay : null);
+  const replay = liveMode ? null : storedReplay;
   const [mapStyle, setMapStyle] = useState<MapStyle>('dark');
   const [controlsExpanded, setControlsExpanded] = useState(false);
   const controlsId = React.useId();
@@ -164,18 +178,29 @@ const MapView: React.FC = () => {
     let lastPathUpdate = 0;
     let mapLoaded = false;
     mapboxgl.accessToken = MAPBOX_TOKEN;
-    const arc = greatCircleArc(departure.lat, departure.lon, destination.lat, destination.lon, 200);
+    const arc = replay ? replay.points.reduce<[number, number][]>((coordinates, [, lon, lat]) => {
+      const previous = coordinates[coordinates.length - 1]?.[0];
+      const unwrapped = previous === undefined ? lon : lon + 360 * Math.round((previous - lon) / 360);
+      coordinates.push([unwrapped, lat]);
+      return coordinates;
+    }, []) : greatCircleArc(departure.lat, departure.lon, destination.lat, destination.lon, 200);
     arcPointsRef.current = arc;
     const totalKm = haversineKm(departure.lat, departure.lon, destination.lat, destination.lon);
     const timeline = getTimeline(useFlightStore.getState().durationMinutes);
     const position = (time = Date.now()) => {
+      if (liveMode) {
+        const seen = observation.current;
+        const point: [number, number] = seen ? [seen.longitude, seen.latitude] : arc[0];
+        return { point, index: 0, from: point, to: point };
+      }
       const state = useFlightStore.getState();
       const progress = state.phase === 'landed' ? 1 : state.startTime ? flightElapsed(state.startTime, state.durationMinutes, state.speedMultiplier, time, state.pausedAt, state.pausedMs).progress : 0;
       const raw = arcFraction(progress, timeline, totalKm) * (arc.length - 1);
       const low = Math.min(Math.floor(raw), arc.length - 2);
-      const fraction = raw - low;
-      const from = arc[low]; const to = arc[low + 1];
-      return { point: [from[0] + (to[0] - from[0]) * fraction, from[1] + (to[1] - from[1]) * fraction] as [number, number], index: low + 1, from, to };
+      const segment = replay ? replaySegment(replay, progress) : { low, fraction: raw - low };
+      const { low: index, fraction } = segment;
+      const from = arc[index]; const to = arc[index + 1];
+      return { point: [from[0] + (to[0] - from[0]) * fraction, from[1] + (to[1] - from[1]) * fraction] as [number, number], index: index + 1, from, to };
     };
     const initial = position();
     positionRef.current = initial.point;
@@ -188,9 +213,12 @@ const MapView: React.FC = () => {
     const origin = new mapboxgl.Marker({ ...AIRPORT_MARKER_OPTS, element: makeAirportMarkerEl(departure.iata, '#f0c040') }).setLngLat(arc[0]).addTo(map);
     const dest = new mapboxgl.Marker({ ...AIRPORT_MARKER_OPTS, element: makeAirportMarkerEl(destination.iata, '#e8a020') }).setLngLat(arc[arc.length - 1]).addTo(map);
     const plane = new mapboxgl.Marker({ element: makePlaneEl(), anchor: 'center' }).setLngLat(initial.point).addTo(map);
+    let latestSample = -1;
+    const trail: [number, number][] = [];
+    if (liveMode && !observation.current) plane.getElement().style.visibility = 'hidden';
     const layers = () => {
       if (disposed || map.getSource('full-arc')) return;
-      addLayers(map, arc, position().index, styleRef.current);
+      addLayers(map, arc, position().index, styleRef.current, liveMode ? trail : undefined);
     };
     const explore = (event: unknown) => {
       if (!(event as { originalEvent?: unknown }).originalEvent) return;
@@ -213,30 +241,43 @@ const MapView: React.FC = () => {
       const current = position();
       positionRef.current = current.point;
       plane.setLngLat(current.point);
+      plane.getElement().style.visibility = liveMode && !observation.current ? 'hidden' : 'visible';
       const svg = plane.getElement().querySelector('svg') as SVGElement | null;
-      if (svg) svg.style.transform = `rotate(${Math.atan2(current.to[0] - current.from[0], current.to[1] - current.from[1]) * 180 / Math.PI}deg)`;
+      if (svg) svg.style.transform = `rotate(${liveMode ? observation.current?.heading ?? 0 : Math.atan2(current.to[0] - current.from[0], current.to[1] - current.from[1]) * 180 / Math.PI}deg)`;
       const now = Date.now();
-      if (phoneRef.current && modeRef.current === 'free' && useFlightStore.getState().phase === 'tracker' && useFlightStore.getState().pausedAt === null && !map.isMoving() && idleFollow.current.take(now)) {
+      const sample = observation.current;
+      if (liveMode && sample && sample.observedAt > latestSample) {
+        latestSample = sample.observedAt;
+        const last = trail[trail.length - 1];
+        let longitude = sample.longitude;
+        if (last) longitude += 360 * Math.round((last[0] - longitude) / 360);
+        trail.push([longitude, sample.latitude]);
+        if (trail.length >= 2) {
+          const source = map.getSource('traveled-arc') as mapboxgl.GeoJSONSource | undefined;
+          source?.setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: trail }, properties: {} });
+        }
+      }
+      if (phoneRef.current && modeRef.current === 'free' && (liveMode ? !!observation.current : useFlightStore.getState().phase === 'tracker' && useFlightStore.getState().pausedAt === null) && !map.isMoving() && idleFollow.current.take(now)) {
         followCamera.current.release();
         modeRef.current = 'follow';
         setCameraMode('follow');
         map.easeTo({ center: current.point, zoom: Math.max(map.getZoom(), 6), padding: { top: 0, left: 0, right: 0, bottom: 0 }, duration: 600 });
       }
-      if (now - lastPathUpdate > 100) {
+      if (!liveMode && now - lastPathUpdate > 100) {
         lastPathUpdate = now;
         const source = map.getSource('traveled-arc') as mapboxgl.GeoJSONSource | undefined;
         source?.setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: [...arc.slice(0, current.index), current.point] }, properties: {} });
       }
-      if (modeRef.current === 'follow' && useFlightStore.getState().pausedAt === null) {
+      if (modeRef.current === 'follow' && (liveMode ? !!observation.current : useFlightStore.getState().pausedAt === null)) {
         followCamera.current.update(map, time => position(time).point, now);
       }
       const state = useFlightStore.getState();
-      raf = state.phase === 'tracker' && state.pausedAt === null ? requestAnimationFrame(tick) : 0;
+      raf = liveMode || (state.phase === 'tracker' && state.pausedAt === null) ? requestAnimationFrame(tick) : 0;
     };
     // Draw one frozen frame on pause/landing, then release our animation loop.
     // Mapbox still handles camera gestures; resuming restarts plane updates.
     const unsubscribe = useFlightStore.subscribe((state, previous) => {
-      if (state.pausedAt === previous.pausedAt && state.phase === previous.phase) return;
+      if (liveMode || (state.pausedAt === previous.pausedAt && state.phase === previous.phase)) return;
       cancelAnimationFrame(raf);
       raf = 0;
       if (mapLoaded && !disposed && (state.phase === 'tracker' || state.phase === 'landed')) tick();
@@ -266,7 +307,7 @@ const MapView: React.FC = () => {
       map.remove(); mapRef.current = null;
       setLoaded(false);
     };
-  }, [departure, destination]);
+  }, [departure, destination, liveMode, replay]);
 
   const changeStyle = () => {
     const next = mapStyle === 'dark' ? 'satellite' : 'dark';
@@ -294,6 +335,9 @@ const MapView: React.FC = () => {
       <p className="mt-2 max-w-[112px] text-center text-[10px] text-muted-white/50" role="status">{cameraMode === 'route' ? 'Route overview' : cameraMode === 'follow' ? 'Following plane' : isPhone ? 'Following resumes after 10 idle seconds' : 'Explore map freely'}</p>
       </div>
     </div>
+    {import.meta.env.DEV && replay && <div className="absolute bottom-3 right-3 z-10 rounded-lg bg-navy/90 px-2 py-1 text-xs text-muted-white">
+      Recorded {replay.date} · <a className="underline" href="https://flyitalyadsb.com/" target="_blank" rel="noreferrer">FlyItalyADSB</a>
+    </div>}
     <div className="absolute right-3 top-3 z-10"><motion.button type="button" disabled={!loaded} onClick={changeStyle} whileTap={{ scale: 0.97 }} className="min-h-[44px] rounded-xl border border-white/15 bg-navy/90 px-3 text-xs text-muted-white/80 hover:text-gold disabled:opacity-40">{mapStyle === 'dark' ? 'Satellite view' : 'Dark view'}</motion.button></div>
   </div>;
 };

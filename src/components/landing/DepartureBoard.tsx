@@ -1,3 +1,6 @@
+import LockedPremium from '../premium/LockedPremium';
+import type { PremiumDepartureRow } from '../premium/PremiumBoardRows';
+import { PreviewFeature } from '../premium/PrivatePreview';
 import React, { useEffect, useState } from 'react';
 import { Airport } from '../../data/airports';
 import { BoardFlight, randomFlightFrom } from '../../utils/departureBoard';
@@ -72,12 +75,13 @@ function buildRows(count = 6): Row[] {
 // ---------------------------------------------------------------------------
 
 interface BoardRowProps {
-  row: Row;
+  row: Pick<Row, 'flightCode' | 'from' | 'to' | 'duration'>;
+  premium?: PremiumDepartureRow;
   isLast: boolean;
-  onSelect: (row: Row) => void;
+  onSelect: () => void;
 }
 
-const BoardRow: React.FC<BoardRowProps> = ({ row, isLast, onSelect }) => {
+const BoardRow: React.FC<BoardRowProps> = ({ row, isLast, onSelect, premium }) => {
   const [hovered, setHovered] = useState(false);
   const [trigger, setTrigger] = useState(0);
 
@@ -90,10 +94,13 @@ const BoardRow: React.FC<BoardRowProps> = ({ row, isLast, onSelect }) => {
     <div
       role="button"
       tabIndex={0}
+      className="group/board-row focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold"
+      aria-describedby={premium?.descriptionId}
+      aria-disabled={premium?.disabled}
       onMouseEnter={handleEnter}
       onMouseLeave={() => setHovered(false)}
-      onClick={() => onSelect(row)}
-      onKeyDown={e => e.key === 'Enter' && onSelect(row)}
+      onClick={() => { if (!premium?.disabled) onSelect(); }}
+      onKeyDown={e => { if (!premium?.disabled && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onSelect(); } }}
       style={{
         display: 'flex',
         alignItems: 'center',
@@ -101,17 +108,17 @@ const BoardRow: React.FC<BoardRowProps> = ({ row, isLast, onSelect }) => {
         padding: '0.65rem 1rem',
         borderBottom: isLast ? 'none' : '1px solid rgba(240,192,64,0.05)',
         cursor: 'pointer',
-        background: hovered ? 'rgba(240,192,64,0.05)' : 'transparent',
+        background: hovered ? premium ? `${premium.accent}1a` : 'rgba(240,192,64,0.05)' : premium?.tint,
         transition: 'background 0.15s ease',
-        outline: 'none',
-      }}
+        '--flip-color': premium?.accent,
+      } as React.CSSProperties}
     >
       {/* Flight code */}
       <span className="hidden sm:block" style={{
         width: '3.6rem',
         fontFamily: "'JetBrains Mono',monospace",
         fontSize: '0.68rem',
-        color: hovered ? 'rgba(240,192,64,0.6)' : 'rgba(208,216,232,0.3)',
+        color: premium?.accent ?? (hovered ? 'rgba(240,192,64,0.6)' : 'rgba(208,216,232,0.3)'),
         flexShrink: 0,
         transition: 'color 0.15s ease',
       }}>
@@ -140,18 +147,18 @@ const BoardRow: React.FC<BoardRowProps> = ({ row, isLast, onSelect }) => {
       </div>
 
       {/* Duration / CTA */}
-      <span style={{
+      <span className="flex items-center justify-end gap-1.5" style={{
         width: '4.2rem',
         flexShrink: 0,
         textAlign: 'right',
         fontFamily: "'JetBrains Mono',monospace",
         fontSize: '0.7rem',
         letterSpacing: '0.04em',
-        color: hovered ? '#f0c040' : 'rgba(240,192,64,0.55)',
+        color: premium?.accent ?? (hovered ? '#f0c040' : 'rgba(240,192,64,0.55)'),
         whiteSpace: 'nowrap',
         transition: 'color 0.15s ease',
       }}>
-        {hovered ? '↗ BOARD' : row.duration}
+        {premium?.symbol}{hovered ? `↗ ${premium?.action ?? 'BOARD'}` : row.duration}
       </span>
     </div>
   );
@@ -197,12 +204,12 @@ const DepartureBoard: React.FC = () => {
       background: '#030508',
       border: '1px solid rgba(240,192,64,0.12)',
       borderRadius: 10,
-      overflow: 'hidden',
       boxShadow: '0 24px 60px rgba(0,0,0,0.45)',
     }}>
       {/* Title bar */}
       <div style={{
         background: '#080b14',
+        borderRadius: '10px 10px 0 0',
         borderBottom: '1px solid rgba(240,192,64,0.08)',
         padding: '0.55rem 1rem',
         display: 'flex',
@@ -233,10 +240,15 @@ const DepartureBoard: React.FC = () => {
           key={row.id}
           row={row}
           isLast={i === rows.length - 1}
-          onSelect={handleSelect}
+          onSelect={() => handleSelect(row)}
         />
       ))}
 
+      {import.meta.env.DEV && <PreviewFeature feature="board-rows" renderRow={premium => <BoardRow
+        row={{ flightCode: premium.flight.flightNumber, from: boardCity(premium.departure.city), to: boardCity(premium.flight.destination.city), duration: `${Math.floor(premium.flight.durationMinutes / 60)}H ${String(premium.flight.durationMinutes % 60).padStart(2, '0')}M` }}
+        premium={premium} isLast onSelect={premium.select} />} />}
+
+        {import.meta.env.DEV && <LockedPremium items={['live']} />}
       {/* Footer hint */}
       <div style={{
         borderTop: '1px solid rgba(240,192,64,0.05)',

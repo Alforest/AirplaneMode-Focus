@@ -17,6 +17,7 @@
     "test:camera": "tsx --test tests/followCamera.test.ts"
   },
   "dependencies": {
+    "@stripe/stripe-js": "^10.4.0",
     "@supabase/supabase-js": "^2.119.0",
     "framer-motion": "^10.18.0",
     "mapbox-gl": "^3.10.0",

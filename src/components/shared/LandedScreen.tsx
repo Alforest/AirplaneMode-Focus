@@ -1,3 +1,4 @@
+import { usePreviewOwner } from '../premium/PrivatePreview';
 import { useAnalyticsExposure } from '../../hooks/useAnalyticsExposure';
 import { track } from '../../lib/analytics';
 import React, { useEffect, useRef, useState } from 'react';
@@ -33,10 +34,13 @@ const Particle: React.FC<{ delay: number; x: number; color: string }> = ({ delay
   />
 );
 
+
 const CONFETTI_COLORS = ['#f0c040', '#e8a020', '#ffffff', '#d0d8e8', '#7ec8e3', '#ffd700'];
 
 const LandedScreen: React.FC = () => {
   const { departure, destination, durationMinutes, flightInfo, sessionId, completedAt, reset } = useFlightStore();
+  const previewOwner = usePreviewOwner();
+  const carousel = sessionId ? parseInt(sessionId.slice(0, 4), 16) % 12 + 1 : null;
   const challenge = useChallengeFlight();
   const returnToTerminal = (section: 'terminal' | 'challenge' = 'terminal') => {
     window.location.hash = section;
@@ -109,6 +113,7 @@ const LandedScreen: React.FC = () => {
           {supabase && <button type="button" onClick={() => returnToTerminal('challenge')} className="min-h-[44px] rounded-lg border border-gold/25 px-3 text-xs text-gold hover:bg-gold/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold">Challenges &amp; leaderboard</button>}
         </nav>
 
+
         {/* Plane icon */}
         <motion.div
           initial={{ scale: 0, rotate: -45 }}
@@ -173,6 +178,10 @@ const LandedScreen: React.FC = () => {
         </motion.div>
 
         {/* Destination info */}
+        {import.meta.env.DEV && previewOwner && carousel && (
+          <p className="mb-3 font-mono text-sm text-gold">Baggage claim · Carousel {carousel}</p>
+        )}
+
         {departure && destination && (
           <motion.div
             initial={{ opacity: 0 }}

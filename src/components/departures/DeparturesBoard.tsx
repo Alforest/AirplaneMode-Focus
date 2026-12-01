@@ -1,3 +1,7 @@
+import LockedPremium from '../premium/LockedPremium';
+import type { PremiumDepartureRow } from '../premium/PremiumBoardRows';
+import TerminalViews from '../premium/TerminalViews';
+import { PreviewFeature, usePreviewOwner } from '../premium/PrivatePreview';
 import AccountButton from '../account/AccountButton';
 import { useProfileStore } from '../../store/profileStore';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -36,13 +40,14 @@ const COL_LABEL: React.CSSProperties = {
 
 interface RowProps {
   flight: BoardFlight;
+  premium?: PremiumDepartureRow;
   isLast: boolean;
   isPhone: boolean;
   isTiny: boolean;
   onSelect: (flight: BoardFlight) => void;
 }
 
-const FlightRow: React.FC<RowProps> = ({ flight, isLast, isPhone, isTiny, onSelect }) => {
+const FlightRow: React.FC<RowProps> = ({ flight, isLast, isPhone, isTiny, onSelect, premium }) => {
   const [hovered, setHovered] = useState(false);
   const [trigger, setTrigger] = useState(0);
 
@@ -55,10 +60,13 @@ const FlightRow: React.FC<RowProps> = ({ flight, isLast, isPhone, isTiny, onSele
     <div
       role="button"
       tabIndex={0}
+      className="group/board-row focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold"
+      aria-describedby={premium?.descriptionId}
+      aria-disabled={premium?.disabled}
       onMouseEnter={handleEnter}
       onMouseLeave={() => setHovered(false)}
-      onClick={() => onSelect(flight)}
-      onKeyDown={e => e.key === 'Enter' && onSelect(flight)}
+      onClick={() => { if (!premium?.disabled) onSelect(flight); }}
+      onKeyDown={e => { if (!premium?.disabled && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onSelect(flight); } }}
       style={{
         display: 'flex',
         alignItems: 'center',
@@ -66,10 +74,10 @@ const FlightRow: React.FC<RowProps> = ({ flight, isLast, isPhone, isTiny, onSele
         padding: isTiny ? '0.8rem 0.6rem' : isPhone ? '0.8rem 0.85rem' : '0.7rem 1.25rem',
         borderBottom: isLast ? 'none' : '1px solid rgba(240,192,64,0.05)',
         cursor: 'pointer',
-        background: hovered ? 'rgba(240,192,64,0.05)' : 'transparent',
+        background: hovered ? premium ? `${premium.accent}1a` : 'rgba(240,192,64,0.05)' : premium?.tint,
         transition: 'background 0.15s ease',
-        outline: 'none',
-      }}
+        '--flip-color': premium?.accent,
+      } as React.CSSProperties}
     >
       {/* Flight code — desktop only; destination + duration is what matters on a phone */}
       {!isPhone && (
@@ -77,7 +85,7 @@ const FlightRow: React.FC<RowProps> = ({ flight, isLast, isPhone, isTiny, onSele
           width: '5rem',
           fontFamily: "'JetBrains Mono',monospace",
           fontSize: '0.75rem',
-          color: hovered ? 'rgba(240,192,64,0.6)' : 'rgba(208,216,232,0.3)',
+          color: premium?.accent ?? (hovered ? 'rgba(240,192,64,0.6)' : 'rgba(208,216,232,0.3)'),
           flexShrink: 0,
           transition: 'color 0.15s ease',
         }}>
@@ -131,13 +139,16 @@ const FlightRow: React.FC<RowProps> = ({ flight, isLast, isPhone, isTiny, onSele
       </span>
 
       {/* Duration */}
-      <div style={{ width: isPhone ? '8rem' : '8.5rem', flexShrink: 0, overflow: 'hidden' }}>
+      <div className="flex items-center gap-1.5" style={{ width: isPhone ? '8rem' : '8.5rem', flexShrink: 0 }}>
+        {premium?.symbol}
         <FlipText text={fmtDuration(flight.durationMinutes)} trigger={trigger} small={isPhone} />
       </div>
 
       {/* Status / CTA */}
       <div className="hidden sm:flex" style={{ width: '5.5rem', flexShrink: 0, alignItems: 'center', gap: '0.4rem' }}>
-        {hovered ? (
+        {premium ? (
+          <span className="whitespace-nowrap font-mono text-[0.68rem]" style={{ color: premium.accent }}>{hovered ? `↗ ${premium.action}` : premium.status}</span>
+        ) : hovered ? (
           <span style={{
             fontFamily: "'JetBrains Mono',monospace",
             fontSize: '0.68rem',
@@ -175,6 +186,8 @@ const DeparturesBoard: React.FC = () => {
   const isPhone = useIsPhone();
   const isTiny = useMediaQuery('(max-width: 359px)');
 
+  const previewOwner = usePreviewOwner();
+  const [view, setView] = useState<'board' | 'map'>('board');
   const [filterIdx, setFilterIdx] = useState(0);
   const [colon, setColon] = useState(true);
   const [nowStr, setNowStr] = useState('');
@@ -245,6 +258,13 @@ const DeparturesBoard: React.FC = () => {
           </p>
         </motion.div>
 
+        {import.meta.env.DEV && previewOwner && <TerminalViews label="Airport departures views" value={view} onChange={setView} views={[
+          { value: 'board', label: 'Flight board' }, { value: 'map', label: 'Route map ✦' },
+        ]} />}
+        {import.meta.env.DEV && previewOwner && view === 'map' && <PreviewFeature feature="map" flights={flights} />}
+
+        <div hidden={!!previewOwner && view !== 'board'}>
+
         {/* Duration filter chips */}
         <div className="flex gap-2 mb-5 flex-wrap">
           {FILTERS.map((f, i) => (
@@ -270,11 +290,11 @@ const DeparturesBoard: React.FC = () => {
           background: '#030508',
           border: '1px solid rgba(240,192,64,0.1)',
           borderRadius: 10,
-          overflow: 'hidden',
         }}>
           {/* Column headers */}
           <div style={{
             background: '#080b14',
+            borderRadius: '10px 10px 0 0',
             borderBottom: '1px solid rgba(240,192,64,0.08)',
             padding: isTiny ? '0.5rem 0.6rem' : isPhone ? '0.5rem 0.85rem' : '0.5rem 1.25rem',
             display: 'flex',
@@ -308,8 +328,10 @@ const DeparturesBoard: React.FC = () => {
               ))
             )}
           </div>
+          {import.meta.env.DEV && <PreviewFeature feature="board-rows" airport={departure.iata} min={FILTERS[filterIdx].min} max={FILTERS[filterIdx].max} renderRow={premium => <FlightRow flight={premium.flight} premium={premium} isLast={false} isPhone={isPhone} isTiny={isTiny} onSelect={premium.select} />} />}
         </div>
 
+        {import.meta.env.DEV && <LockedPremium items={['replay', 'live', 'map']} />}
         {/* Footer */}
         <p style={{
           marginTop: '0.875rem',
@@ -322,6 +344,7 @@ const DeparturesBoard: React.FC = () => {
         }}>
           sorted by flight duration · click any flight to board
         </p>
+        </div>
 
       </div>
     </div>

@@ -1,3 +1,4 @@
+import type { RecordedReplay } from './recordedReplay';
 import { Airport, findAirportByIata } from '../data/airports';
 import { AIRLINES, AIRCRAFT, routesByAirport, FALLBACK_AIRLINES } from '../data/airlineRoutes';
 import { haversineKm, findDestinations, CRUISING_SPEED_KMH } from './flightCalculations';
@@ -13,6 +14,7 @@ export interface BoardFlight {
   flightNumber: string;
   /** false when synthesized because the airport has no route data */
   isReal: boolean;
+  historicalReplay?: RecordedReplay;
 }
 
 function randInt(min: number, max: number): number {

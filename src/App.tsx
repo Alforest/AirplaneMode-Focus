@@ -1,3 +1,4 @@
+import { PrivatePreview, SharedFlightPreview } from './components/premium/PrivatePreview';
 import AccountDialog from './components/account/AccountDialog';
 import { useAccount } from './hooks/useAccount';
 import React, { useEffect, useState } from 'react';
@@ -95,6 +96,7 @@ const App: React.FC = () => {
         )}
       </AnimatePresence>
 
+      <SharedFlightPreview />
       <AccountDialog />
 
       {/* Dev toolbar — only in development */}
@@ -118,4 +120,6 @@ const App: React.FC = () => {
   );
 };
 
-export default App;
+export default function AppWithPreview() {
+  return <PrivatePreview><App /></PrivatePreview>;
+}

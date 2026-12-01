@@ -60,7 +60,7 @@ const FlipChar: React.FC<{ char: string; idx: number; trigger?: number; small?: 
       fontFamily: "'JetBrains Mono', monospace",
       fontSize: small ? '0.68rem' : '0.8rem',
       fontWeight: 700,
-      color: '#f2c84b',
+      color: 'var(--flip-color, #f2c84b)',
       position: 'relative',
       flexShrink: 0,
       marginRight: '2px',

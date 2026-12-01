@@ -156,7 +156,7 @@ const Hero: React.FC = () => {
       {/* Scroll nudge — flight log lives below the fold */}
       <motion.button
         type="button"
-        onClick={() => window.scrollTo({ top: window.innerHeight, behavior: 'smooth' })}
+        onClick={() => document.getElementById('flight-log')?.scrollIntoView({ behavior: 'smooth' })}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.8, delay: 1.6 }}
