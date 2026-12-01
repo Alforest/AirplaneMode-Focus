@@ -167,5 +167,31 @@ reset role;
 delete from auth.users where id = '00000000-0000-4000-8000-000000000003';
 select pg_temp.assert_true((select count(*) = 2 from public.user_profiles), 'account deletion cascades to profile');
 select pg_temp.assert_true((select count(*) = 1 from public.weekly_study_goals), 'account deletion cascades to goal');
+\ir ../supabase/migrations/202612010001_finals_study_challenge.sql
+select pg_temp.assert_true((select ends_at = '2026-12-21 00:00:00-05'::timestamptz
+  from public.study_challenges where id = 'december-finals-2026'), 'finals closes at the end of Sunday Eastern time');
+update public.study_challenges set starts_at = now() - interval '1 day', ends_at = now() + interval '1 day'
+where id = 'december-finals-2026';
+set local role anon;
+select pg_temp.assert_true(public.study_challenge_board_for('december-finals-2026')->'entries' = '[]'::jsonb, 'finals starts with a fresh board');
+select pg_temp.expect_error($q$select public.join_study_challenge_for('december-finals-2026', 'Guest')$q$, 'guests cannot enroll in finals');
+reset role;
+set local request.jwt.claim.sub = '00000000-0000-4000-8000-000000000001';
+set local role authenticated;
+select pg_temp.expect_error($q$select public.join_study_challenge_for('unknown', 'Traveler')$q$, 'unknown challenge rejects enrollment');
+select pg_temp.expect_error($q$select public.start_challenge_flight_for('december-finals-2026', '90000000-0000-4000-8000-000000000001', 2)$q$, 'Thanksgiving enrollment does not carry into finals');
+select public.join_study_challenge_for('december-finals-2026', 'Ignored Name');
+select pg_temp.assert_true(public.study_challenge_board_for('december-finals-2026')->'me'->>'nickname' = 'Cloud Captain', 'finals uses existing nickname');
+select public.start_challenge_flight_for('december-finals-2026', '90000000-0000-4000-8000-000000000001', 2);
+select pg_temp.expect_error($q$select public.finish_challenge_flight('90000000-0000-4000-8000-000000000001')$q$, 'finals cannot complete early');
+reset role;
+update public.challenge_flights set started_at = now() - interval '3 minutes'
+where id = '90000000-0000-4000-8000-000000000001';
+set local role authenticated;
+select public.finish_challenge_flight('90000000-0000-4000-8000-000000000001');
+select public.finish_challenge_flight('90000000-0000-4000-8000-000000000001');
+select pg_temp.assert_true((public.study_challenge_board_for('december-finals-2026')->'me'->>'minutes')::int = 2, 'finals flight counts once');
+select pg_temp.assert_true((public.study_challenge_board()->'me'->>'minutes')::int = 1, 'Thanksgiving total is separate');
+reset role;
 rollback;
 \echo 'Challenge scoring and access tests passed.'

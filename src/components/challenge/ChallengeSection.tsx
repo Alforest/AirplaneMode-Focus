@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
-import { ChallengeBoard, challengePhase, studyTime } from '../../lib/challenge';
+import { CHALLENGE_END, CHALLENGE_ID, CHALLENGE_TITLE, ChallengeBoard, challengePhase, studyTime } from '../../lib/challenge';
 import { useChallengeMembership } from '../../store/challengeMembershipStore';
 import { useProfileStore } from '../../store/profileStore';
 import { useAccountUI } from '../../store/accountUIStore';
@@ -23,9 +23,9 @@ export function ChallengeBanner() {
     <aside aria-label="Focus challenge" className="relative z-10 mx-5 sm:mx-6 mb-20 rounded-xl border border-gold/25 bg-midnight/90 p-4 sm:p-5 lg:mx-auto lg:w-[calc(100%-3rem)] lg:max-w-6xl">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="font-mono text-[0.65rem] uppercase tracking-widest text-gold/70">Syncing and challenges are here</p>
-          <h2 className="mt-1 font-serif text-xl text-gold">Pre-Thanksgiving Crunch <span aria-hidden="true">✈</span></h2>
-          <p className="mt-1 text-sm text-muted-white/70">Get your work done before the holiday. Sync your flights and join the focus-time leaderboard.</p>
+          <p className="font-mono text-[0.65rem] uppercase tracking-widest text-gold/70">December community challenge</p>
+          <h2 className="mt-1 font-serif text-xl text-gold">{CHALLENGE_TITLE} <span aria-hidden="true">✈</span></h2>
+          <p className="mt-1 text-sm text-muted-white/70">Get some study time in before finals. Join the leaderboard and add focus time with every eligible flight you finish.</p>
         </div>
         <div className="flex flex-wrap items-center gap-4">
           <a href="#challenge" className={buttonClass}>Join the challenge</a>
@@ -60,8 +60,8 @@ export default function ChallengeSection() {
       if (fetching) return;
       fetching = true;
       try {
-        const { data, error: failure } = await client.rpc('study_challenge_board');
-        if (failure || !data) throw failure;
+        const { data, error: failure } = await client.rpc('study_challenge_board_for', { p_challenge_id: CHALLENGE_ID });
+        if (failure || data?.challenge_id !== CHALLENGE_ID) throw failure;
         if (active) {
           const value = data as ChallengeBoard;
           if (user) useChallengeMembership.getState().update(user.id, !!value.me);
@@ -93,14 +93,14 @@ export default function ChallengeSection() {
 
   if (!supabase) return null;
   const phase = challengePhase(clock + offset);
-  const hoursLeft = Math.max(0, Math.ceil((Date.parse(board?.ends_at ?? '2026-11-26T00:00:00-05:00') - clock - offset) / 3_600_000));
+  const hoursLeft = Math.max(0, Math.ceil(((board ? Date.parse(board.ends_at) : CHALLENGE_END) - clock - offset) / 3_600_000));
   const join = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!supabase || joining) return;
     setJoining(true);
     setError(null);
     try {
-      const { error: failure } = await supabase.rpc('join_study_challenge', { p_nickname: profile?.nickname ?? nickname.trim() });
+      const { error: failure } = await supabase.rpc('join_study_challenge_for', { p_challenge_id: CHALLENGE_ID, p_nickname: profile?.nickname ?? nickname.trim() });
       if (failure) {
         setError(failure.code === '23505' ? 'That nickname is taken. Try another.'
           : failure.code === '23514' && failure.message.includes('nickname_appropriate')
@@ -120,10 +120,10 @@ export default function ChallengeSection() {
       <div className="rounded-2xl border border-gold/20 bg-midnight/70 p-5 sm:p-8">
         <div className="flex flex-wrap justify-between items-start gap-4">
           <div>
-            <p className="font-mono text-xs uppercase tracking-widest text-gold/60">Our first community challenge</p>
-            <h2 id="challenge-title" className="mt-2 font-serif text-3xl text-gold">Pre-Thanksgiving Crunch</h2>
-            <p className="mt-3 text-muted-white/70">A little focus now. A little more freedom for the holiday.</p>
-            <p className="mt-2 text-xs text-muted-white/60">November 14–25, 2026 · Ends Nov 25 at 11:59 p.m. Eastern</p>
+            <p className="font-mono text-xs uppercase tracking-widest text-gold/60">December community challenge</p>
+            <h2 id="challenge-title" className="mt-2 font-serif text-3xl text-gold">{CHALLENGE_TITLE}</h2>
+            <p className="mt-3 text-muted-white/70">Pick a flight, work through your finals prep, and see how much focus time you can log.</p>
+            <p className="mt-2 text-xs text-muted-white/60">December 1–20, 2026 · Ends Sunday, December 20 at 11:59 p.m. Eastern</p>
           </div>
           <span className="rounded-full border border-gold/20 px-3 py-1.5 font-mono text-xs text-gold" role="status">
             {phase === 'ended' ? 'Final standings' : phase === 'upcoming' ? 'Boarding soon' : `${Math.floor(hoursLeft / 24)}d ${hoursLeft % 24}h left`}

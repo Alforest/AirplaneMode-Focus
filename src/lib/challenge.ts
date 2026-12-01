@@ -2,14 +2,16 @@ import { create } from 'zustand';
 import { supabase } from './supabase';
 import { useAuthStore } from '../store/authStore';
 
-export const CHALLENGE_START = Date.parse('2026-11-14T00:00:00-05:00');
-export const CHALLENGE_END = Date.parse('2026-11-26T00:00:00-05:00');
+export const CHALLENGE_ID = 'december-finals-2026';
+export const CHALLENGE_TITLE = 'Finals Study Challenge';
+export const CHALLENGE_START = Date.parse('2026-12-01T00:00:00-05:00');
+export const CHALLENGE_END = Date.parse('2026-12-21T00:00:00-05:00');
 export type ChallengePhase = 'upcoming' | 'active' | 'ended';
 export const challengePhase = (now: number): ChallengePhase => now < CHALLENGE_START ? 'upcoming' : now < CHALLENGE_END ? 'active' : 'ended';
 export const studyTime = (minutes: number) => `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 export interface ChallengeEntry { nickname: string; minutes: number; position: number; is_you?: boolean }
 export interface ChallengeBoard {
-  starts_at: string; ends_at: string; server_now: string;
+  challenge_id: string; starts_at: string; ends_at: string; server_now: string;
   entries: ChallengeEntry[]; participant_count: number; me: ChallengeEntry | null;
 }
 
@@ -32,7 +34,7 @@ export function registerChallengeFlight(id: string, minutes: number, onRegistere
       return false;
     }
     try {
-      const { error } = await client.rpc('start_challenge_flight', { p_id: id, p_minutes: minutes });
+      const { error } = await client.rpc('start_challenge_flight_for', { p_challenge_id: CHALLENGE_ID, p_id: id, p_minutes: minutes });
       if (registrations.has(id) && useChallengeFlight.getState().id === id) useChallengeFlight.setState({
         status: error ? 'error' : 'eligible',
         message: error ? 'Not counting toward the challenge. Join before takeoff, and connect online. Flights must finish before the deadline.' : 'Challenge flight registered. Stay signed in and connect at landing to count your time.',
