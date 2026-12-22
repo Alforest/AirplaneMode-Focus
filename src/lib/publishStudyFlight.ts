@@ -1,11 +1,11 @@
-import { privatePreviewEmail } from './privatePreview';
+import { privatePremiumFlights } from './privatePreview';
 import { useFlightStore } from '../store/flightStore';
 import { flightElapsed } from './activeFlight';
 import { supabase } from './supabase';
 
 export function startStudyFlightPublishing() {
   const client = supabase;
-  if (!client || privatePreviewEmail) return;
+  if (!client || privatePremiumFlights) return;
 
   let published: { session: string; key: string } | undefined;
   let pending = false;

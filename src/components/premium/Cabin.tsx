@@ -1,6 +1,7 @@
+import { trackPremium, type PremiumSurface } from '../../lib/premiumAnalytics';
 import { useEffect, useRef, useState } from 'react';
 
-export default function Cabin() {
+export default function Cabin({ surface = 'tracker' }: { surface?: PremiumSurface }) {
   const [sound, setSound] = useState(false);
   const [audioError, setAudioError] = useState(false);
   const audio = useRef<AudioContext | null>(null);
@@ -39,6 +40,7 @@ export default function Cabin() {
       source.connect(filter).connect(trim).connect(fader).connect(context.destination);
       source.start();
       await context.resume();
+      if (audio.current === context && context.state === 'running') trackPremium('premium_feature_used', { feature: 'sound', surface });
     } catch {
       if (context && audio.current !== context) return;
       audio.current = null;

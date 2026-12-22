@@ -1,3 +1,4 @@
+import { trackPremium } from '../../lib/premiumAnalytics';
 import LockedPremium from '../premium/LockedPremium';
 import type { PremiumDepartureRow } from '../premium/PremiumBoardRows';
 import TerminalViews from '../premium/TerminalViews';
@@ -258,10 +259,13 @@ const DeparturesBoard: React.FC = () => {
           </p>
         </motion.div>
 
-        {import.meta.env.DEV && previewOwner && <TerminalViews label="Airport departures views" value={view} onChange={setView} views={[
+        {(import.meta.env.DEV || import.meta.env.VITE_PREMIUM_HOSTED === 'true') && previewOwner && <TerminalViews label="Airport departures views" value={view} onChange={next => {
+          if (next === 'map' && view !== 'map') trackPremium('premium_feature_used', { feature: 'map', surface: 'airport_board' });
+          setView(next);
+        }} views={[
           { value: 'board', label: 'Flight board' }, { value: 'map', label: 'Route map ✦' },
         ]} />}
-        {import.meta.env.DEV && previewOwner && view === 'map' && <PreviewFeature feature="map" flights={flights} />}
+        {(import.meta.env.DEV || import.meta.env.VITE_PREMIUM_HOSTED === 'true') && previewOwner && view === 'map' && <PreviewFeature feature="map" flights={flights} />}
 
         <div hidden={!!previewOwner && view !== 'board'}>
 
@@ -328,10 +332,10 @@ const DeparturesBoard: React.FC = () => {
               ))
             )}
           </div>
-          {import.meta.env.DEV && <PreviewFeature feature="board-rows" airport={departure.iata} min={FILTERS[filterIdx].min} max={FILTERS[filterIdx].max} renderRow={premium => <FlightRow flight={premium.flight} premium={premium} isLast={false} isPhone={isPhone} isTiny={isTiny} onSelect={premium.select} />} />}
+          {(import.meta.env.DEV || import.meta.env.VITE_PREMIUM_HOSTED === 'true') && <PreviewFeature feature="board-rows" airport={departure.iata} min={FILTERS[filterIdx].min} max={FILTERS[filterIdx].max} renderRow={premium => <FlightRow flight={premium.flight} premium={premium} isLast={false} isPhone={isPhone} isTiny={isTiny} onSelect={premium.select} />} />}
         </div>
 
-        {import.meta.env.DEV && <LockedPremium items={['replay', 'live', 'map']} />}
+        {(import.meta.env.DEV || import.meta.env.VITE_PREMIUM_HOSTED === 'true') && <LockedPremium surface="airport_board" items={['replay', 'live', 'map']} />}
         {/* Footer */}
         <p style={{
           marginTop: '0.875rem',

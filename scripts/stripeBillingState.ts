@@ -4,7 +4,7 @@ import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 export const stripeApiVersion = '2026-11-18.endive';
 const sessionIdPattern = /^cs_live_[A-Za-z0-9]+$/;
 
-export function stripeBillingState(env: Record<string, string>, registry = '.env.focusflight-billing.local') {
+export function stripeBillingState(env: Record<string, string>, registry: string | null = '.env.focusflight-billing.local') {
   const live = env.STRIPE_PREVIEW_MODE === 'live';
   const mode = live ? 'LIVE' : 'TEST';
   const secret = env[`STRIPE_${mode}_SECRET_KEY`];
@@ -17,7 +17,7 @@ export function stripeBillingState(env: Record<string, string>, registry = '.env
   const cached = new Map<string, { premium: boolean; expires: number }>();
   let revision = 0;
 
-  if (live) {
+  if (live && registry) {
     try {
       const items = JSON.parse(readFileSync(registry, 'utf8'));
       for (const [user, ids] of Object.entries(items)) {
@@ -32,7 +32,7 @@ export function stripeBillingState(env: Record<string, string>, registry = '.env
   }
 
   function remember(user: string, id: string) {
-    if (!live || !sessionIdPattern.test(id)) return;
+    if (!registry || !live || !sessionIdPattern.test(id)) return;
     const next = new Map(sessions);
     next.set(user, [...new Set([id, ...(sessions.get(user) ?? [])])]);
     writeFileSync(`${registry}.tmp`, JSON.stringify(Object.fromEntries(next)), { mode: 0o600 });

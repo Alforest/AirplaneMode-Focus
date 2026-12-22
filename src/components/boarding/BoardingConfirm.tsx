@@ -10,13 +10,13 @@ const BoardingConfirm: React.FC = () => {
   const { departure, destination, flightInfo, durationMinutes, startFlight, setPhase, savedFlight, historicalReplay } = useFlightStore();
 
   const previewOwner = usePreviewOwner();
-  const replay = import.meta.env.DEV && previewOwner ? historicalReplay : null;
+  const replay = (import.meta.env.DEV || import.meta.env.VITE_PREMIUM_HOSTED === 'true') && previewOwner ? historicalReplay : null;
   const [boarding, setBoarding] = React.useState(false);
   const boardingTimer = React.useRef<number>();
   React.useEffect(() => () => window.clearTimeout(boardingTimer.current), []);
 
   if (!departure || !destination || !flightInfo) return null;
-  if (import.meta.env.DEV && historicalReplay && !replay) return <div className="mx-auto max-w-md p-8">
+  if ((import.meta.env.DEV || import.meta.env.VITE_PREMIUM_HOSTED === 'true') && historicalReplay && !replay) return <div className="mx-auto max-w-md p-8">
     <p>Sign in with your preview account to board this flight.</p>
     <button type="button" className="mt-4 text-gold underline" onClick={() => setPhase('landing')}>Return to terminal</button>
   </div>;
@@ -25,7 +25,7 @@ const BoardingConfirm: React.FC = () => {
     if (boarding) return;
     setBoarding(true);
     boardingTimer.current = window.setTimeout(() => {
-      if (import.meta.env.DEV && replay && useAuthStore.getState().user?.id !== previewOwner) {
+      if ((import.meta.env.DEV || import.meta.env.VITE_PREMIUM_HOSTED === 'true') && replay && useAuthStore.getState().user?.id !== previewOwner) {
         setBoarding(false);
         return;
       }
@@ -48,11 +48,11 @@ const BoardingConfirm: React.FC = () => {
           className="text-center mb-10"
         >
           <button
-            onClick={() => setPhase(import.meta.env.DEV && replay ? 'landing' : 'departures')}
+            onClick={() => setPhase((import.meta.env.DEV || import.meta.env.VITE_PREMIUM_HOSTED === 'true') && replay ? 'landing' : 'departures')}
             className="absolute left-4 top-4 text-muted-white/30 hover:text-muted-white/60
             font-mono text-sm tracking-wider transition-colors flex items-center gap-2"
           >
-            {import.meta.env.DEV && replay ? '← Terminal' : '← Departures'}
+            {(import.meta.env.DEV || import.meta.env.VITE_PREMIUM_HOSTED === 'true') && replay ? '← Terminal' : '← Departures'}
           </button>
 
           <div className="font-mono text-gold/50 text-xs uppercase tracking-widest mb-3">
@@ -66,12 +66,12 @@ const BoardingConfirm: React.FC = () => {
           </p>
         </motion.div>
 
-        {import.meta.env.DEV && replay && <p className="mb-5 text-center text-sm text-gold">Recorded track from {replay.date} UTC</p>}
+        {(import.meta.env.DEV || import.meta.env.VITE_PREMIUM_HOSTED === 'true') && replay && <p className="mb-5 text-center text-sm text-gold">Recorded track from {replay.date} UTC</p>}
         {savedFlight && <p className="mx-auto mb-6 max-w-md rounded-xl border border-gold/20 bg-midnight p-4 text-sm text-gold/80">Starting this flight replaces your saved {savedFlight.departure.iata} → {savedFlight.destination.iata} flight without logging that unfinished session. Return to the terminal to resume it instead.</p>}
 
-        {import.meta.env.DEV && <fieldset disabled={boarding}><PreviewFeature feature="seat" /></fieldset>}
+        {(import.meta.env.DEV || import.meta.env.VITE_PREMIUM_HOSTED === 'true') && <fieldset disabled={boarding}><PreviewFeature feature="seat" /></fieldset>}
 
-        {import.meta.env.DEV && <LockedPremium items={['seat']} />}
+        {(import.meta.env.DEV || import.meta.env.VITE_PREMIUM_HOSTED === 'true') && <LockedPremium surface="boarding_pass" items={['seat']} />}
         {/* Single boarding pass */}
         <div className="max-w-md mx-auto">
           <motion.div

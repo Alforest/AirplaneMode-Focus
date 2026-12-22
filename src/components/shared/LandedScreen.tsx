@@ -178,7 +178,7 @@ const LandedScreen: React.FC = () => {
         </motion.div>
 
         {/* Destination info */}
-        {import.meta.env.DEV && previewOwner && carousel && (
+        {(import.meta.env.DEV || import.meta.env.VITE_PREMIUM_HOSTED === 'true') && previewOwner && carousel && (
           <p className="mb-3 font-mono text-sm text-gold">Baggage claim · Carousel {carousel}</p>
         )}
 

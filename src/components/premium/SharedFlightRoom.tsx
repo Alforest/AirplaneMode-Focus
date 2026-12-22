@@ -1,3 +1,4 @@
+import { trackPremium } from '../../lib/premiumAnalytics';
 import { useEffect, useRef, useState } from 'react';
 import TrackerPage from '../tracker/TrackerPage';
 import Cabin from './Cabin';
@@ -43,7 +44,7 @@ function SharedTrackerView({ room, close, alert, board, boarding, localNow }: {
         position: room.boarded ? room.position : undefined,
         timer: { progress, remainingSeconds, status },
         close,
-        cabin: room.boarded && !ended ? <Cabin /> : null,
+        cabin: room.boarded && !ended ? <Cabin surface="shared_tracker" /> : null,
         actions: <div className="space-y-2 border-t border-gold/10 pt-3 text-sm">
           <p className="font-mono text-xs text-muted-white/65">{room.passengerCount} boarded · {room.durationMinutes} min group focus</p>
           {waiting && (room.boarded
@@ -141,7 +142,9 @@ export default function SharedFlightRoom() {
     if (!roomId || boarding) return;
     setBoarding(true);
     try {
-      setRoom(await aviationRequest<SharedFlight>(`rooms/${roomId}/board`, { method: 'POST' }));
+      const boardedRoom = await aviationRequest<SharedFlight>(`rooms/${roomId}/board`, { method: 'POST' });
+      setRoom(boardedRoom);
+      if (boardedRoom.boarded) trackPremium('premium_feature_used', { feature: 'live', surface: 'shared_tracker' });
       setAlert('');
     } catch (cause) {
       setAlert(cause instanceof Error ? cause.message : 'Unable to board.');

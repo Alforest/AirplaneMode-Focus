@@ -1,3 +1,4 @@
+import { hostedPremium } from './privatePreview';
 import { createAnalyticsIdentity } from './analyticsIdentity';
 import posthog from 'posthog-js';
 import { Airport } from '../data/airports';
@@ -8,17 +9,21 @@ import { haversineKm } from '../utils/flightCalculations';
 // posthog; everything else calls track().
 //
 // Policy: account IDs identify signed-in users; guests remain anonymous. No cookies (localStorage persistence), no
-// autocapture, no session recording, prod builds only. Without a
-// VITE_POSTHOG_KEY the whole module is a silent no-op, so local dev and
-// forks never send events.
+// autocapture or session recording. Local development can opt in to a separate
+// PostHog project for Premium events only.
 // ---------------------------------------------------------------------------
 
 let enabled = false;
+const preview = import.meta.env?.DEV || (hostedPremium && import.meta.env.VITE_PREMIUM_ANALYTICS_ENV !== 'production');
 const identity = createAnalyticsIdentity({
   getDistinctId: () => posthog.get_distinct_id(),
   identify: id => posthog.identify(id),
   reset: () => posthog.reset(),
-  capture: (event, props, instant) => posthog.capture(event, { experience_version: 'passport_goals_v1', identity_version: 'account_v1', ...props }, instant ? { transport: 'sendBeacon', send_instantly: true } : undefined),
+  capture: (event, props, instant) => {
+    if (preview && !event.startsWith('premium_')) return;
+    posthog.capture(event, { experience_version: 'passport_goals_v1', identity_version: 'account_v1', ...props },
+      instant ? { transport: 'sendBeacon', send_instantly: true } : undefined);
+  },
 });
 
 export function setAnalyticsUser(userId: string | null): void {
@@ -27,12 +32,14 @@ export function setAnalyticsUser(userId: string | null): void {
 }
 
 export function initAnalytics(): void {
-  const key = import.meta.env.VITE_POSTHOG_KEY as string | undefined;
-  if (!import.meta.env.PROD || !key) return;
+  const key = preview ? import.meta.env.VITE_POSTHOG_PREVIEW_KEY : import.meta.env.VITE_POSTHOG_KEY;
+  if (!key) return;
+  const host = preview ? import.meta.env.VITE_POSTHOG_PREVIEW_HOST : import.meta.env.VITE_POSTHOG_HOST;
 
   posthog.init(key, {
-    api_host: (import.meta.env.VITE_POSTHOG_HOST as string | undefined) ?? 'https://us.i.posthog.com',
+    api_host: host ?? 'https://us.i.posthog.com',
     persistence: 'localStorage',
+    ...(preview ? { persistence_name: 'focusflight-premium-preview' } : {}),
     autocapture: false,
     capture_pageview: false,
     person_profiles: 'identified_only',
@@ -49,7 +56,7 @@ export function track(
   opts?: { instant?: boolean }
 ): void {
   if (!enabled) {
-    // Dev builds send nothing, but log the would-be event so payloads are
+    // Unconfigured dev builds log the would-be event so payloads are
     // verifiable in the console
     if (import.meta.env?.DEV) console.debug('[analytics]', event, props);
     return;

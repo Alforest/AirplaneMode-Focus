@@ -1,5 +1,5 @@
 import type { RecordedReplay } from '../utils/recordedReplay';
-import { privatePreviewEmail } from '../lib/privatePreview';
+import { privatePremiumFlights } from '../lib/privatePreview';
 import { ActiveFlight, readActiveFlight, saveActiveFlight, clearActiveFlight, markActiveChallenge, flightElapsed } from '../lib/activeFlight';
 import { useAuthStore } from './authStore';
 import { useHistoryStore } from './historyStore';
@@ -92,7 +92,7 @@ export const useFlightStore = create<FlightState>((set, get) => ({
     // Re-read so an ended/replaced flight in another tab cannot be resurrected.
     const current = readActiveFlight(owner);
     if (!current || current.sessionId !== saved.sessionId) { set({ savedFlight: current }); return; }
-    const privateSession = Boolean(privatePreviewEmail || current.privateSession || current.historicalReplay);
+    const privateSession = Boolean(privatePremiumFlights || current.privateSession || current.historicalReplay);
     const challengeEligible = !privateSession && current.challengeEligible;
     restoreChallengeFlight(current.sessionId, owner, challengeEligible);
     set({ phase: current.phase, departure: current.departure, destination: current.destination, flightInfo: current.flightInfo, durationMinutes: current.durationMinutes, startTime: current.startTime, speedMultiplier: current.speedMultiplier, pausedAt: current.pausedAt ?? null, pausedMs: current.pausedMs ?? 0, sessionId: current.sessionId, sessionOwner: owner, completedAt: current.completedAt, challengeEligible, privateSession, historicalReplay: import.meta.env?.DEV ? current.historicalReplay ?? null : null, savedFlight: null });
@@ -156,7 +156,7 @@ export const useFlightStore = create<FlightState>((set, get) => ({
     if (previous) { clearActiveFlight(previous.owner, previous.sessionId); forgetChallengeFlight(previous.sessionId); }
     const sessionId = crypto.randomUUID();
     const sessionOwner = useAuthStore.getState().user?.id ?? 'guest';
-    const privateSession = Boolean(privatePreviewEmail || get().historicalReplay);
+    const privateSession = Boolean(privatePremiumFlights || get().historicalReplay);
     set({ startTime: Date.now(), sessionId, sessionOwner, savedFlight: null, completedAt: null, challengeEligible: false, privateSession, pausedAt: null, pausedMs: 0, phase: 'tracker' });
     if (!privateSession && get().speedMultiplier === 1) registerChallengeFlight(sessionId, durationMinutes, () => {
       const state = get();

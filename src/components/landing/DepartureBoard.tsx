@@ -244,11 +244,11 @@ const DepartureBoard: React.FC = () => {
         />
       ))}
 
-      {import.meta.env.DEV && <PreviewFeature feature="board-rows" renderRow={premium => <BoardRow
+      {(import.meta.env.DEV || import.meta.env.VITE_PREMIUM_HOSTED === 'true') && <PreviewFeature feature="board-rows" renderRow={premium => <BoardRow
         row={{ flightCode: premium.flight.flightNumber, from: boardCity(premium.departure.city), to: boardCity(premium.flight.destination.city), duration: `${Math.floor(premium.flight.durationMinutes / 60)}H ${String(premium.flight.durationMinutes % 60).padStart(2, '0')}M` }}
         premium={premium} isLast onSelect={premium.select} />} />}
 
-        {import.meta.env.DEV && <LockedPremium items={['live']} />}
+        {(import.meta.env.DEV || import.meta.env.VITE_PREMIUM_HOSTED === 'true') && <LockedPremium surface="home_board" items={['live']} />}
       {/* Footer hint */}
       <div style={{
         borderTop: '1px solid rgba(240,192,64,0.05)',

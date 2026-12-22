@@ -1,3 +1,4 @@
+import { trackPremium } from '../../lib/premiumAnalytics';
 import { useRef, useEffect, useState, type FormEvent } from 'react';
 import { findAirportByIata } from '../../data/airports';
 import { supabase } from '../../lib/supabase';
@@ -67,6 +68,7 @@ export async function boardRecordedDeparture(selected: RecordedDeparture, durati
   const replay = makeRecordedReplay(traces, selected.day, start, end);
   if (!replay) throw new Error('There aren’t enough recorded positions for this flight. Try another departure.');
   const callsign = selected.callsign.trim();
+  trackPremium('premium_feature_used', { feature: 'replay', surface: source === 'departures_board' ? 'airport_board' : 'home_board' });
   useFlightStore.getState().selectFlight(from, {
     destination: to,
     distanceKm: replayRemainingDistances(replay)[0],

@@ -1,3 +1,4 @@
+import { trackPremium } from '../../lib/premiumAnalytics';
 import { useFlightStore } from '../../store/flightStore';
 import { getSeatLayout } from '../../utils/generateFlightInfo';
 
@@ -20,7 +21,11 @@ export default function SeatPicker() {
               const chosen = seat === flightInfo.seat;
               return <button key={seat} type="button" aria-pressed={chosen}
                 className={`min-h-9 min-w-10 rounded border px-1 font-mono focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold ${index === layout.letters.length / 2 ? 'ml-3' : ''} ${chosen ? 'border-gold bg-gold text-navy' : 'border-gold/25 hover:border-gold'}`}
-                onClick={() => useFlightStore.setState({ flightInfo: { ...flightInfo, seat } })}>{seat}</button>;
+                onClick={() => {
+                  if (chosen) return;
+                  useFlightStore.setState({ flightInfo: { ...flightInfo, seat } });
+                  trackPremium('premium_feature_used', { feature: 'seat', surface: 'boarding_pass' });
+                }}>{seat}</button>;
             })}
           </div>)}
         </div>

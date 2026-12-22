@@ -22,7 +22,7 @@ const FlightStats: React.FC = () => {
   const { departure, destination, durationMinutes } = useFlightStore();
   const { progress } = useFlightProgress();
   const previewOwner = usePreviewOwner();
-  const replay = useFlightStore(state => import.meta.env.DEV && previewOwner === state.sessionOwner && previewOwner
+  const replay = useFlightStore(state => (import.meta.env.DEV || import.meta.env.VITE_PREMIUM_HOSTED === 'true') && previewOwner === state.sessionOwner && previewOwner
     ? state.historicalReplay : null);
   const recordedDistances = useMemo(() => replay ? replayRemainingDistances(replay) : null, [replay]);
 

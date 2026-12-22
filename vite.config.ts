@@ -5,6 +5,9 @@ import { stripeBillingState } from './scripts/stripeBillingState'
 import { stripePreview } from './scripts/stripePreview'
 
 export default defineConfig(({ command, mode }) => ({
+  define: {
+    'import.meta.env.VITE_PREMIUM_HOSTED': JSON.stringify(loadEnv(mode, '.', 'VITE_').VITE_PREMIUM_HOSTED === 'true' ? 'true' : 'false'),
+  },
   plugins: command === 'serve' ? (() => {
     const env = loadEnv(mode, '.', '');
     const billing = stripeBillingState(env);

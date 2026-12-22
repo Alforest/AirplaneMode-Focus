@@ -1,4 +1,5 @@
-import type { PremiumFeature } from './PremiumUpgrade';
+import { hostedPremium } from '../../lib/privatePreview';
+import type { PremiumEntry } from '../../lib/premiumAnalytics';
 import type { PremiumDepartureRow } from './PremiumBoardRows';
 import { createContext, lazy, Suspense, useContext, useEffect, useState, type ReactNode } from 'react';
 import { privatePreviewEmail } from '../../lib/privatePreview';
@@ -8,19 +9,32 @@ import { useAuthStore } from '../../store/authStore';
 import { readRoomLink } from './aviationClient';
 
 const PreviewContext = createContext<string | null>(null);
-const UpgradeContext = createContext<((feature: PremiumFeature) => void) | null>(null);
-const UpgradeDialog = import.meta.env.DEV ? lazy(() => import('./PremiumUpgrade')) : null;
+const SubscriberContext = createContext(false);
+const UpgradeContext = createContext<((entry: PremiumEntry) => void) | null>(null);
+const UpgradeDialog = (import.meta.env.DEV || import.meta.env.VITE_PREMIUM_HOSTED === 'true') ? lazy(() => import('./PremiumUpgrade')) : null;
+export const usePremiumSubscriber = () => useContext(SubscriberContext);
 export const usePremiumUpgrade = () => useContext(UpgradeContext);
 export const usePreviewOwner = () => useContext(PreviewContext);
 
 export function PrivatePreview({ children }: { children: ReactNode }) {
   const user = useAuthStore(state => state.user);
   const ready = useAuthStore(state => state.ready);
-  const [offer, setOffer] = useState<PremiumFeature | null>(null);
-  const [verifiedUser, setVerifiedUser] = useState<typeof user>(null);
+  const [offer, setOffer] = useState<PremiumEntry | null>(null);
+  const [access, setAccess] = useState<{ account: NonNullable<typeof user>; eligible: boolean; premium: boolean; subscriber?: boolean }>();
+  const [publicOffers, setPublicOffers] = useState(false);
 
   useEffect(() => {
-    if (!privatePreviewEmail || !supabase || !user) return;
+    if (import.meta.env.VITE_PREMIUM_HOSTED !== 'true') return;
+    const controller = new AbortController();
+    void fetch('/__preview/checkout/config', { signal: controller.signal })
+      .then(response => response.ok ? response.json() : null)
+      .then(config => { if (!controller.signal.aborted) setPublicOffers(config?.publicOffers === true); })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    if ((!privatePreviewEmail && !hostedPremium) || !supabase || !user) return;
     const client = supabase;
     const accountUser = user;
     const controller = new AbortController();
@@ -30,23 +44,29 @@ export function PrivatePreview({ children }: { children: ReactNode }) {
       checking = true;
       try {
         let premium = false;
-        if (accountUser.email?.toLowerCase() === privatePreviewEmail) {
-          if (import.meta.env.VITE_PRIVATE_PREVIEW_OWNER_ACCESS !== 'false') {
-            const { data, error } = await client.auth.getUser();
-            const account = data.user;
-            premium = !error && account?.id === accountUser.id && !!account.email_confirmed_at && account.app_metadata.provider === 'google';
-          }
+        if (!hostedPremium && accountUser.email?.toLowerCase() === privatePreviewEmail && import.meta.env.VITE_PRIVATE_PREVIEW_OWNER_ACCESS !== 'false') {
+          const { data, error } = await client.auth.getUser();
+          const account = data.user;
+          premium = !error && account?.id === accountUser.id && !!account.email_confirmed_at && account.app_metadata.provider === 'google';
         } else {
           const { data } = await client.auth.getSession();
           if (!data.session || data.session.user.id !== accountUser.id || controller.signal.aborted) return;
           const response = await fetch('/__preview/checkout/access', {
             headers: { Authorization: `Bearer ${data.session.access_token}` }, signal: controller.signal,
           });
-          premium = response.ok && (await response.json()).premium === true;
+          const result = response.ok ? await response.json() : null;
+          if (hostedPremium) {
+            if (!controller.signal.aborted) setAccess({
+              account: accountUser, eligible: result?.eligible === true, premium: result?.premium === true,
+              subscriber: result?.subscriber === true,
+            });
+            return;
+          }
+          premium = result?.premium === true;
         }
-        if (!controller.signal.aborted) setVerifiedUser(premium ? accountUser : null);
+        if (!controller.signal.aborted) setAccess({ account: accountUser, premium, eligible: true });
       } catch {
-        if (!controller.signal.aborted) setVerifiedUser(null);
+        if (!controller.signal.aborted) setAccess(undefined);
       } finally {
         checking = false;
       }
@@ -64,23 +84,27 @@ export function PrivatePreview({ children }: { children: ReactNode }) {
     };
   }, [user]);
 
-  const owner = user && verifiedUser === user ? user.id : null;
+  const accountAccess = access && access.account === user ? access : undefined;
+  const owner = user && accountAccess?.premium ? user.id : null;
+  const canUpgrade = ready && !owner && (hostedPremium ? publicOffers || accountAccess?.eligible : !!privatePreviewEmail);
   return <PreviewContext.Provider value={owner}>
-    <UpgradeContext.Provider value={privatePreviewEmail && ready && !owner ? setOffer : null}>
+    <SubscriberContext.Provider value={accountAccess?.subscriber === true}>
+    <UpgradeContext.Provider value={canUpgrade ? setOffer : null}>
       {children}
-      {UpgradeDialog && privatePreviewEmail && !owner && offer && <Suspense fallback={null}>
-        <UpgradeDialog feature={offer} close={() => setOffer(null)} />
+      {UpgradeDialog && canUpgrade && offer && <Suspense fallback={null}>
+        <UpgradeDialog {...offer} close={() => setOffer(null)} />
       </Suspense>}
     </UpgradeContext.Provider>
+    </SubscriberContext.Provider>
   </PreviewContext.Provider>;
 }
 
-const BoardRows = import.meta.env.DEV ? lazy(() => import('./PremiumBoardRows')) : null;
-const Passport = import.meta.env.DEV ? lazy(() => import('./PassportActivity')) : null;
-const RouteMap = import.meta.env.DEV ? lazy(() => import('./RouteMap')) : null;
-const SharedFlightRoom = import.meta.env.DEV ? lazy(() => import('./SharedFlightRoom')) : null;
-const Cabin = import.meta.env.DEV ? lazy(() => import('./Cabin')) : null;
-const SeatPicker = import.meta.env.DEV ? lazy(() => import('./SeatPicker')) : null;
+const BoardRows = (import.meta.env.DEV || import.meta.env.VITE_PREMIUM_HOSTED === 'true') ? lazy(() => import('./PremiumBoardRows')) : null;
+const Passport = (import.meta.env.DEV || import.meta.env.VITE_PREMIUM_HOSTED === 'true') ? lazy(() => import('./PassportActivity')) : null;
+const RouteMap = (import.meta.env.DEV || import.meta.env.VITE_PREMIUM_HOSTED === 'true') ? lazy(() => import('./RouteMap')) : null;
+const SharedFlightRoom = (import.meta.env.DEV || import.meta.env.VITE_PREMIUM_HOSTED === 'true') ? lazy(() => import('./SharedFlightRoom')) : null;
+const Cabin = (import.meta.env.DEV || import.meta.env.VITE_PREMIUM_HOSTED === 'true') ? lazy(() => import('./Cabin')) : null;
+const SeatPicker = (import.meta.env.DEV || import.meta.env.VITE_PREMIUM_HOSTED === 'true') ? lazy(() => import('./SeatPicker')) : null;
 
 type PreviewFeatureProps = { feature: 'passport' | 'cabin' | 'seat' }
   | { feature: 'board-rows'; airport?: string; min?: number; max?: number; renderRow: (row: PremiumDepartureRow) => ReactNode }
@@ -101,13 +125,15 @@ export function PreviewFeature(props: PreviewFeatureProps) {
 
 export function SharedFlightPreview() {
   const userId = useAuthStore(state => state.user?.id);
-  const [roomId, setRoomId] = useState(() => privatePreviewEmail ? readRoomLink() : null);
+  const owner = usePreviewOwner();
+  const enabled = hostedPremium || !!privatePreviewEmail;
+  const [roomId, setRoomId] = useState(() => enabled ? readRoomLink() : null);
   useEffect(() => {
-    if (!privatePreviewEmail) return;
+    if (!enabled) return;
     const update = () => setRoomId(readRoomLink());
     window.addEventListener('focusflight-preview-room', update);
     return () => window.removeEventListener('focusflight-preview-room', update);
-  }, []);
+  }, [enabled]);
 
-  return SharedFlightRoom && privatePreviewEmail && roomId && <Suspense fallback={null}><SharedFlightRoom key={userId} /></Suspense>;
+  return SharedFlightRoom && enabled && (!hostedPremium || owner) && roomId && <Suspense fallback={null}><SharedFlightRoom key={userId} /></Suspense>;
 }

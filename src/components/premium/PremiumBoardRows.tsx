@@ -26,7 +26,7 @@ function FlightSymbol({ live, tooltip }: { live: boolean; tooltip: string }) {
       <span aria-hidden="true" className="inline-block text-sm leading-none" style={{ color: live ? '#a7f3d0' : '#ffc08a' }}>{live ? '◉' : '✦'}</span>
       <span id={tooltip} role="tooltip" className="flight-symbol-tooltip pointer-events-none absolute bottom-full right-0 z-20 mb-2 w-36 whitespace-normal break-words rounded-lg sm:w-56 border border-gold/25 bg-midnight p-3 text-left font-sans text-xs font-normal leading-relaxed tracking-normal text-muted-white opacity-0 shadow-xl transition-opacity">
         <strong className="mb-1 block text-gold">Premium · {live ? 'Shared live' : 'Recorded route'}</strong>
-        {live ? 'Board with other passengers and follow an aircraft observed in flight. The featured flight rotates every 15 minutes.' : 'Replay the track from a past flight during your focus session.'}
+        {live ? 'Join before boarding closes. Everyone shares a focus countdown while the map follows the aircraft as positions arrive. The featured pick rotates every 15 minutes.' : 'Fly the route of a past departure. The tracker plays back its recorded positions during your focus session.'}
       </span>
     </span>
   );

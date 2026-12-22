@@ -220,7 +220,7 @@ const TrackerPage: React.FC<{ shared?: SharedTracker }> = ({ shared }) => {
           {!recoveryAvailable && <p role="status" className="text-xs text-red-300">Recovery is unavailable in this browser. Keep this tab open to finish your session.</p>}
 
           {phase === 'tracker' && <PreviewFeature feature="cabin" />}
-          {import.meta.env.DEV && <LockedPremium items={['sound']} />}
+          {(import.meta.env.DEV || import.meta.env.VITE_PREMIUM_HOSTED === 'true') && <LockedPremium surface="tracker" items={['sound']} />}
           <AdSlot />
 
           {/* Footer */}

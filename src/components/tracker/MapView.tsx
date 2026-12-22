@@ -118,7 +118,7 @@ const MapView: React.FC<{ live?: { departure: Airport; destination: Airport; pos
   const observation = useRef(live?.position);
   observation.current = live?.position;
   const previewOwner = usePreviewOwner();
-  const storedReplay = useFlightStore(state => import.meta.env.DEV && previewOwner === state.sessionOwner && previewOwner
+  const storedReplay = useFlightStore(state => (import.meta.env.DEV || import.meta.env.VITE_PREMIUM_HOSTED === 'true') && previewOwner === state.sessionOwner && previewOwner
     ? state.historicalReplay : null);
   const replay = liveMode ? null : storedReplay;
   const [mapStyle, setMapStyle] = useState<MapStyle>('dark');
@@ -335,7 +335,7 @@ const MapView: React.FC<{ live?: { departure: Airport; destination: Airport; pos
       <p className="mt-2 max-w-[112px] text-center text-[10px] text-muted-white/50" role="status">{cameraMode === 'route' ? 'Route overview' : cameraMode === 'follow' ? 'Following plane' : isPhone ? 'Following resumes after 10 idle seconds' : 'Explore map freely'}</p>
       </div>
     </div>
-    {import.meta.env.DEV && replay && <div className="absolute bottom-3 right-3 z-10 rounded-lg bg-navy/90 px-2 py-1 text-xs text-muted-white">
+    {(import.meta.env.DEV || import.meta.env.VITE_PREMIUM_HOSTED === 'true') && replay && <div className="absolute bottom-3 right-3 z-10 rounded-lg bg-navy/90 px-2 py-1 text-xs text-muted-white">
       Recorded {replay.date} · <a className="underline" href="https://flyitalyadsb.com/" target="_blank" rel="noreferrer">FlyItalyADSB</a>
     </div>}
     <div className="absolute right-3 top-3 z-10"><motion.button type="button" disabled={!loaded} onClick={changeStyle} whileTap={{ scale: 0.97 }} className="min-h-[44px] rounded-xl border border-white/15 bg-navy/90 px-3 text-xs text-muted-white/80 hover:text-gold disabled:opacity-40">{mapStyle === 'dark' ? 'Satellite view' : 'Dark view'}</motion.button></div>

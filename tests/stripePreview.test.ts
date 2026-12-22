@@ -17,10 +17,12 @@ test('checkout requires sandbox keys and verifies price, identity, and embedded 
     const body = init?.body as URLSearchParams;
     assert.equal(body.get('ui_mode'), 'embedded_page');
     assert.equal(body.get('mode'), 'subscription');
+    assert.equal(body.has('allowed_payment_method_types[0]'), false);
+    assert.equal(body.has('payment_method_types[0]'), false);
     assert.equal(body.get('currency'), 'eur');
     assert.equal(body.get('client_reference_id'), 'verified-account');
     assert.equal(body.get('line_items[0][price]'), 'price_eur');
-    return Response.json({ livemode: false, client_secret: 'cs_test_fixture' });
+    return Response.json({ livemode: false, currency: 'eur', amount_total: 199, client_secret: 'cs_test_fixture' });
   });
   const env = {
     VITE_PRIVATE_PREVIEW_EMAIL: 'owner@example.com', VITE_SUPABASE_URL: 'https://auth.example',

@@ -1,4 +1,5 @@
-import { PremiumMark } from './PremiumUpgrade';
+import { trackPremium } from '../../lib/premiumAnalytics';
+import { PremiumMark } from './PremiumFeatures';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useHistoryStore } from '../../store/historyStore';
 import { useProfileStore } from '../../store/profileStore';
@@ -13,9 +14,16 @@ export default function PassportActivity({ owner }: { owner: string }) {
   const flights = useHistoryStore(state => state.owner === owner ? state.flights : emptyFlights);
   const nickname = useProfileStore(state => state.profile?.nickname);
   const stats = useMemo(() => passportStats(flights), [flights]);
+  const opened = useRef(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [downloadFailed, setDownloadFailed] = useState(false);
   const maxWeek = Math.max(1, ...stats.weeks.map(week => week.minutes));
+
+  useEffect(() => {
+    if (opened.current) return;
+    opened.current = true;
+    trackPremium('premium_feature_used', { feature: 'passport', surface: 'passport' });
+  }, []);
 
   useEffect(() => {
     if (canvas.current && flights.length) drawPassport(canvas.current, flights, stats, nickname);

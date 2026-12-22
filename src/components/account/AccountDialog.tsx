@@ -1,8 +1,9 @@
 import LockedPremium from '../premium/LockedPremium';
-import { PreviewFeature, usePreviewOwner } from '../premium/PrivatePreview';
+import { PreviewFeature, usePremiumSubscriber, usePreviewOwner } from '../premium/PrivatePreview';
 import AccountFeedback from './AccountFeedback';
+import { supabase } from '../../lib/supabase';
 import { track } from '../../lib/analytics';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAccountUI } from '../../store/accountUIStore';
 import { useAuthStore } from '../../store/authStore';
 import { useProfileStore } from '../../store/profileStore';
@@ -15,6 +16,8 @@ import PersonalStats from './PersonalStats';
 export default function AccountDialog() {
   const { isOpen, source, close } = useAccountUI();
   const previewOwner = usePreviewOwner();
+  const subscriber = usePremiumSubscriber();
+  const [portalState, setPortalState] = useState<'idle' | 'loading' | 'error'>('idle');
   const user = useAuthStore(state => state.user);
   const { profile, loading, error, load } = useProfileStore();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -44,6 +47,23 @@ export default function AccountDialog() {
   useEffect(() => {
     if (isOpen && user) track('personal_stats_viewed', { signed_in: true, surface: 'passport' });
   }, [isOpen, user?.id]);
+  async function manageSubscription() {
+    setPortalState('loading');
+    try {
+      if (!supabase) throw new Error('Sign in first.');
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) throw new Error('Sign in first.');
+      const response = await fetch('/__preview/checkout/portal', {
+        method: 'POST', headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) throw new Error('Unable to open portal.');
+      window.location.assign((await response.json()).url);
+    } catch {
+      setPortalState('error');
+    }
+  }
+
   if (!isOpen) return null;
   return <dialog ref={dialog} aria-labelledby="passport-title" onCancel={() => close('escape')} onClose={() => close('native')} onClick={event => { if (event.target === event.currentTarget) close('backdrop'); }}
     className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-hidden rounded-2xl border border-gold/25 bg-midnight p-0 text-muted-white shadow-2xl backdrop:bg-navy/80">
@@ -62,13 +82,20 @@ export default function AccountDialog() {
         </div>
         <div className="mt-7 space-y-6">
           {user && <>
-            {import.meta.env.DEV && previewOwner ? <PreviewFeature feature="passport" /> : <PersonalStats />}
+            {(import.meta.env.DEV || import.meta.env.VITE_PREMIUM_HOSTED === 'true') && previewOwner ? <PreviewFeature feature="passport" /> : <PersonalStats />}
             {loading ? <p role="status" className="text-sm text-muted-white/60">Getting your passport ready…</p> : error && !profile ? <div role="alert" className="rounded-xl border border-gold/15 p-4 text-sm text-muted-white/70">{error} <button type="button" className="text-gold underline" onClick={() => void load()}>Retry</button></div>
               : <ProfileEditor key={user.id} profile={profile} />}
           </>}
           {!user && <div className="grid gap-3 sm:grid-cols-3">{['Your own nickname', 'A home airport', 'Focus stats everywhere'].map(item => <div key={item} className="rounded-xl border border-gold/10 bg-navy/50 p-4 text-sm text-gold/80">{item}</div>)}</div>}
-          {import.meta.env.DEV && <LockedPremium items={['passport']} />}
+          {(import.meta.env.DEV || import.meta.env.VITE_PREMIUM_HOSTED === 'true') && <LockedPremium surface="passport" items={['passport']} />}
           <WeeklyGoal />
+          {subscriber && <div>
+            <button type="button" disabled={portalState === 'loading'} onClick={() => void manageSubscription()}
+              className="text-sm font-medium text-gold underline underline-offset-4 disabled:opacity-60">
+              {portalState === 'loading' ? 'Opening Stripe…' : 'Manage Premium subscription'}
+            </button>
+            {portalState === 'error' && <p role="alert" className="mt-2 text-sm">Couldn’t open subscription settings. Please try again.</p>}
+          </div>}
           <AccountPanel />
           {!user && <PersonalStats />}
           <AccountFeedback key={user?.id ?? 'guest'} owner={user?.id ?? 'guest'} />

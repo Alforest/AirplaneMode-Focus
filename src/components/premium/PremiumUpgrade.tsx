@@ -1,24 +1,13 @@
+import { PremiumMark, premiumFeatures, type PremiumFeature } from './PremiumFeatures';
+import { hostedPremium } from '../../lib/privatePreview';
+import { trackPremium, type PremiumEntry } from '../../lib/premiumAnalytics';
 import type { StripeEmbeddedCheckout } from '@stripe/stripe-js';
 import { supabase } from '../../lib/supabase';
 import { useEffect, useRef, useState } from 'react';
 import { useAuthStore } from '../../store/authStore';
 
-export const premiumFeatures = {
-  live: { label: 'Shared live flights', description: 'Board a real aircraft together and follow its position on a synchronized focus flight.' },
-  replay: { label: 'Recorded routes', description: 'Replay a past flight’s track during your focus session.' },
-  map: { label: 'Route map', description: 'See which airports are within your focus-time range and choose a destination on the map.' },
-  passport: { label: 'Passport map and activity', description: 'Explore your focus records and download a passport with your logged routes.' },
-  seat: { label: 'Seat selection', description: 'Choose a seat from the cabin layout before boarding.' },
-  sound: { label: 'Engine hum', description: 'Turn on steady cabin audio while you focus.' },
-} as const;
-
-export type PremiumFeature = keyof typeof premiumFeatures;
-
-export function PremiumMark() {
-  return <span className="inline-flex shrink-0 items-center gap-1 rounded border border-gold/30 bg-gold/10 px-1.5 py-0.5 font-mono text-[0.6rem] font-semibold uppercase tracking-wider text-gold"><span aria-hidden="true">✦</span> Premium</span>;
-}
-
 function testCheckoutUrl() {
+  if (hostedPremium) return null;
   const configured = import.meta.env.VITE_PREMIUM_PREVIEW_CHECKOUT_URL;
   try {
     const url = new URL(configured);
@@ -28,7 +17,7 @@ function testCheckoutUrl() {
   }
 }
 
-export default function PremiumUpgrade({ feature, close }: { feature: PremiumFeature; close: () => void }) {
+export default function PremiumUpgrade({ feature, surface, close }: PremiumEntry & { close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const user = useAuthStore(state => state.user);
   const busy = useAuthStore(state => state.busy);
@@ -43,6 +32,7 @@ export default function PremiumUpgrade({ feature, close }: { feature: PremiumFea
   const request = useRef<AbortController | null>(null);
   const [currency, setCurrency] = useState<'usd' | 'eur'>('usd');
   const [checkoutState, setCheckoutState] = useState<'idle' | 'loading' | 'mounted' | 'complete'>('idle');
+  const offerTracked = useRef(false);
   const [checkoutError, setCheckoutError] = useState('');
   const checkout = billing?.live ? null : testCheckoutUrl();
 
@@ -60,11 +50,15 @@ export default function PremiumUpgrade({ feature, close }: { feature: PremiumFea
     if (!element) return;
     const previous = document.activeElement;
     element.showModal();
+    if (!offerTracked.current) {
+      offerTracked.current = true;
+      trackPremium('premium_offer_opened', { feature, surface });
+    }
     return () => {
       element.close();
       if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
     };
-  }, []);
+  }, [feature, surface]);
 
   useEffect(() => () => {
     request.current?.abort();
@@ -78,6 +72,9 @@ export default function PremiumUpgrade({ feature, close }: { feature: PremiumFea
     request.current = controller;
     setCheckoutState('loading');
     setCheckoutError('');
+    const details = { feature, surface, currency, checkout_mode: billing?.live ? 'live' as const : 'test' as const };
+    trackPremium('premium_checkout_started', details);
+    let completed = false;
     try {
       const { data } = await supabase.auth.getSession();
       if (!data.session || controller.signal.aborted) return;
@@ -95,9 +92,11 @@ export default function PremiumUpgrade({ feature, close }: { feature: PremiumFea
       const checkout = await stripe.createEmbeddedCheckoutPage({
         clientSecret: result.clientSecret,
         onComplete: () => {
-          if (controller.signal.aborted) return;
+          if (controller.signal.aborted || completed) return;
+          completed = true;
+          trackPremium('premium_checkout_completed', details);
           setCheckoutState('complete');
-          if (billing?.live) window.dispatchEvent(new Event('focusflight-billing-updated'));
+          if (billing?.live || hostedPremium) window.dispatchEvent(new Event('focusflight-billing-updated'));
         },
       });
       if (controller.signal.aborted || !mount.current) {
@@ -106,6 +105,7 @@ export default function PremiumUpgrade({ feature, close }: { feature: PremiumFea
       }
       widget.current = checkout;
       checkout.mount(mount.current);
+      trackPremium('premium_checkout_opened', details);
       setCheckoutState('mounted');
     } catch (cause) {
       if (!controller.signal.aborted) setCheckoutError(cause instanceof Error ? cause.message : 'Unable to start checkout.');
@@ -126,13 +126,28 @@ export default function PremiumUpgrade({ feature, close }: { feature: PremiumFea
         </div>
         <h2 id="premium-upgrade-title" className="mt-3 font-serif text-3xl text-gold">Upgrade to FocusFlight Premium</h2>
         <p className="mt-3 font-mono text-sm text-gold">$1.99 USD or €1.99 EUR per month <span className="text-muted-white/75">· tax included</span></p>
-        <p className="mt-3 text-sm leading-relaxed"><strong>{selected.label}</strong> is a Premium feature. {selected.description}</p>
-        <ul className="mt-5 space-y-2 border-y border-gold/15 py-4 text-sm">
-          {(['live', 'replay', 'map', 'passport', 'seat', 'sound'] as const).map(item =>
-            <li key={item} className="flex items-center gap-2"><span aria-hidden="true" className="text-gold">✦</span>{premiumFeatures[item].label}</li>
-          )}
-        </ul>
+        <div className="mt-4 rounded-xl border border-gold/20 bg-gold/5 p-3">
+          <h3 className="text-sm font-semibold text-gold">{selected.label}</h3>
+          <p className="mt-1 text-sm leading-relaxed text-muted-white/85">{selected.description}</p>
+        </div>
+        <details className="mt-4 rounded-xl border border-gold/15">
+          <summary className="cursor-pointer rounded-xl px-3 py-2.5 text-sm font-semibold text-muted-white hover:text-gold focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold">What’s included with Premium</summary>
+          <ul className="divide-y divide-gold/10 border-t border-gold/10 px-3">
+            {(Object.keys(premiumFeatures) as PremiumFeature[]).filter(item => item !== feature).map(item => (
+              <li key={item} className="flex items-start gap-2 py-3">
+                <span aria-hidden="true" className="text-gold">✦</span>
+                <div>
+                  <p className="text-sm font-semibold">{premiumFeatures[item].label}</p>
+                  <p className="mt-0.5 text-sm leading-relaxed text-muted-white/75">{premiumFeatures[item].description}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </details>
         {embedded ? <div className="mt-5 space-y-3">
+          {hostedPremium && billing?.live && <p className="text-sm text-muted-white/70">
+            Renews monthly until canceled. Manage or cancel from your FocusFlight account.
+          </p>}
           <p className="text-sm text-muted-white/70">{billing?.live ? 'Paid monthly subscription · Billed by Stripe' : 'Stripe test mode. No real payments are collected.'}</p>
           {user ? <>
             {checkoutState === 'idle' && <div className="flex flex-wrap items-center gap-3">
@@ -142,7 +157,7 @@ export default function PremiumUpgrade({ feature, close }: { feature: PremiumFea
               <button type="button" onClick={() => void startCheckout()} className="rounded-lg bg-gold px-4 py-2.5 text-sm font-semibold text-navy">{billing?.live ? 'Continue to checkout' : 'Continue to test checkout'}</button>
             </div>}
             {checkoutState === 'loading' && <p role="status" className="text-sm">Loading Stripe Checkout…</p>}
-            {checkoutState === 'complete' && <p role="status" className="text-sm text-gold">{billing?.live ? 'Checkout complete. Checking your Premium access…' : 'Test checkout complete. Your account still has its original access.'}</p>}
+            {checkoutState === 'complete' && <p role="status" className="text-sm text-gold">{(billing?.live || hostedPremium) ? 'Checkout complete. Checking your Premium access…' : 'Test checkout complete. Your account still has its original access.'}</p>}
             {checkoutError && <p role="alert" className="text-sm text-gold">{checkoutError}</p>}
             <div ref={mount} className="overflow-hidden rounded-xl" />
           </> : <button type="button" disabled={busy} onClick={() => void signIn()} className="rounded-lg bg-gold px-4 py-2.5 text-sm font-semibold text-navy disabled:opacity-50">Sign in to continue</button>}
