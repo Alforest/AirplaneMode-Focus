@@ -26,7 +26,7 @@ export default function ProfileEditor({ profile }: { profile: TravelerProfile | 
       <div>
         <label htmlFor="profile-nickname" className="text-sm text-muted-white/80">Nickname</label>
         <input id="profile-nickname" value={nickname} onChange={event => { setNickname(event.target.value); setSaved(false); }} required minLength={3} maxLength={20} pattern="[A-Za-z0-9_ \-]{3,20}" autoComplete="off" placeholder="CloudScholar" aria-describedby="profile-nickname-help" className={fieldClass} disabled={saving} />
-        <p id="profile-nickname-help" className="mt-2 text-xs leading-relaxed text-muted-white/50">3–20 letters, numbers, spaces, hyphens or underscores. No profanity or slurs. Public if you join a challenge; changes update your leaderboard name.</p>
+        <p id="profile-nickname-help" className="mt-2 text-xs leading-relaxed text-muted-white/50">3–20 letters, numbers, spaces, hyphens or underscores. No profanity or slurs.</p>
       </div>
       <div>
         <label htmlFor="profile-home" className="text-sm text-muted-white/80">Home airport <span className="text-muted-white/40">· optional</span></label>

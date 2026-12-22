@@ -38,12 +38,9 @@ const App: React.FC = () => {
             key="landing"
             onAnimationComplete={definition => {
               if (definition !== 'animate') return;
-              const anchor = window.location.hash;
-              if (anchor !== '#terminal' && anchor !== '#challenge') return;
-              const target = document.getElementById(anchor.slice(1));
-              target?.focus({ preventScroll: true });
-              if (anchor === '#terminal') window.scrollTo({ top: 0 });
-              else target?.scrollIntoView({ block: 'start' });
+              if (window.location.hash !== '#terminal') return;
+              document.getElementById('terminal')?.focus({ preventScroll: true });
+              window.scrollTo({ top: 0 });
             }}
             variants={pageVariants}
             initial="initial"

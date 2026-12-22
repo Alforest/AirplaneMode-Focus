@@ -25,7 +25,7 @@ export default function ResumeFlightCard() {
       <button type="button" onClick={() => setConfirmEnd(true)} className="text-xs text-muted-white/60 underline underline-offset-4">{savedFlight.phase === 'landed' ? 'Dismiss saved arrival' : 'End saved flight'}</button>
     </div>
     {confirmEnd && <div className="mt-4 border-t border-gold/15 pt-3">
-      <p className="text-sm text-muted-white/70">{savedFlight.phase === 'landed' ? 'Dismiss this saved arrival? Any history or challenge credit already recorded will stay.' : 'End this flight without logging or challenge credit?'}</p>
+      <p className="text-sm text-muted-white/70">{savedFlight.phase === 'landed' ? 'Dismiss this saved arrival? Your flight history will stay intact.' : 'End this flight without adding it to your flight log?'}</p>
       <div className="mt-3 flex gap-4"><button type="button" onClick={() => { discardSavedFlight(); setConfirmEnd(false); }} className="text-sm text-red-300 underline">{savedFlight.phase === 'landed' ? 'Dismiss arrival' : 'Yes, end flight'}</button><button type="button" onClick={() => setConfirmEnd(false)} className="text-sm text-gold underline">Keep saved flight</button></div>
     </div>}
   </aside>;
