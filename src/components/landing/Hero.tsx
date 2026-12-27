@@ -77,7 +77,7 @@ const Hero: React.FC = () => {
         href="./blog/keeping-focusflight-online/"
         className="relative z-10 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-b border-gold/20 bg-midnight px-4 py-3 text-center text-sm text-muted-white hover:bg-gold/10 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold"
       >
-        <span>To keep FocusFlight online, I’m considering banner ads from December 27.</span>
+        <span>To keep FocusFlight online, I may test a banner ad starting January 10, 2027.</span>
         <span className="font-medium text-gold underline underline-offset-4">Read my note and share feedback <span aria-hidden="true">→</span></span>
       </a>
 
