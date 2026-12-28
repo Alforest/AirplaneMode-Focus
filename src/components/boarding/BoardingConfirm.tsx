@@ -48,8 +48,9 @@ const BoardingConfirm: React.FC = () => {
           <h2 className="font-serif text-4xl md:text-5xl text-muted-white">
             Your <span className="text-gold">Boarding Pass</span>
           </h2>
-          <p className="text-muted-white/40 font-sans mt-3 text-sm">
-            {Math.floor(durationMinutes / 60)}h{durationMinutes % 60 > 0 ? ` ${durationMinutes % 60}m` : ''} focus session to {destination.city}
+          <p className="text-muted-white/80 font-sans mt-3 text-sm">
+            Pick one task to work on until you land in {destination.city}.
+            <br />You can switch tabs while the timer runs.
           </p>
         </motion.div>
 
@@ -89,7 +90,7 @@ const BoardingConfirm: React.FC = () => {
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
               <path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>
             </svg>
-            {boarding ? 'Boarding…' : 'Board This Flight'}
+            {boarding ? 'Boarding…' : 'Board & start timer'}
           </button>
         </motion.div>
 
@@ -98,9 +99,9 @@ const BoardingConfirm: React.FC = () => {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.8 }}
-          className="hidden sm:block text-center text-muted-white/20 font-mono text-xs mt-8 tracking-widest uppercase"
+          className="hidden sm:block text-center text-muted-white/75 font-mono text-xs mt-8 tracking-widest uppercase"
         >
-          Click your boarding pass to begin the flight
+          Click your boarding pass to start the timer
         </motion.p>
       </div>
     </div>

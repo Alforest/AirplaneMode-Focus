@@ -240,8 +240,8 @@ const DeparturesBoard: React.FC = () => {
             <span className="text-gold font-mono">{departure.iata}</span>{' '}
             {departure.city}
           </h2>
-          <p className="text-muted-white/30 font-sans text-sm mt-1">
-            {flights.length} flights · pick one — its duration is your focus session
+          <p className="text-muted-white/75 font-sans text-sm mt-1">
+            Filter by how long you want to focus, then choose a flight. Your timer starts when you board.
           </p>
         </motion.div>
 
@@ -320,7 +320,7 @@ const DeparturesBoard: React.FC = () => {
           textTransform: 'uppercase',
           color: 'rgba(208,216,232,0.12)',
         }}>
-          sorted by flight duration · click any flight to board
+          sorted by flight duration · select a flight to preview
         </p>
 
       </div>

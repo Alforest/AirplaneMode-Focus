@@ -243,12 +243,10 @@ const DepartureBoard: React.FC = () => {
         padding: '0.45rem 1rem',
         textAlign: 'center',
         fontFamily: "'JetBrains Mono',monospace",
-        fontSize: '0.6rem',
-        letterSpacing: '0.15em',
-        textTransform: 'uppercase',
-        color: 'rgba(208,216,232,0.18)',
+        fontSize: '0.75rem',
+        color: 'rgba(208,216,232,0.75)',
       }}>
-        real routes · click any flight to board it
+        Choose a flight here to preview its boarding pass.
       </div>
     </div>
   );

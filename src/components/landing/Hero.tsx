@@ -131,10 +131,10 @@ const Hero: React.FC = () => {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ duration: 0.8, delay: 0.45 }}
-              className="text-muted-white/50 text-base sm:text-lg mb-8 sm:mb-10 font-sans font-light tracking-wide"
+              className="text-muted-white/80 text-base sm:text-lg mb-6 leading-relaxed"
             >
-              A free focus timer for work, study, or reading. Phone on airplane mode,
-              pick a real flight, and focus until you land.
+              FocusFlight is a free timer for studying, working or reading.
+              Choose a virtual flight that lasts as long as you want to focus.
             </motion.p>
 
             <motion.div

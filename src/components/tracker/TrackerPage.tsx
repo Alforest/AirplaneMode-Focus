@@ -75,7 +75,17 @@ const SplitFlapText: React.FC<{ text: string }> = ({ text }) => (
   </div>
 );
 
+const focusTips = [
+  'Put your phone on airplane mode until landing.',
+  'Close any tabs you won’t need for this task.',
+  'If a distraction comes to mind, jot it down for after landing.',
+  'Stuck? Pick one small step you can finish in the next five minutes.',
+  'Look away from the screen for a moment and relax your shoulders.',
+  'Before you land, write down where to start next time.',
+];
+
 const TrackerPage: React.FC = () => {
+  const [tipIndex, setTipIndex] = useState(0);
   const { departure, destination, flightInfo, phase, recoveryAvailable, pausedAt, pauseFlight, resumeFlight } = useFlightStore();
   const [exitOpen, setExitOpen] = useState(false);
   const [exitIntent, setExitIntent] = useState<'back' | 'end'>('back');
@@ -168,14 +178,17 @@ const TrackerPage: React.FC = () => {
           {/* Flight stats */}
           <FlightStats />
 
-          {/* Additional info */}
           <div className="glass-card rounded-xl px-4 py-3 text-center">
-            <div className="font-mono text-muted-white/25 text-xs uppercase tracking-widest mb-1">
+            <div className="font-mono text-muted-white/65 text-xs uppercase tracking-widest mb-1">
               Focus Tip
             </div>
-            <div className="font-sans text-muted-white/50 text-xs leading-relaxed">
-              Phones on airplane mode means fewer interruptions. Stay focused — you're almost there.
+            <div aria-live="polite" className="font-sans text-muted-white/80 text-sm leading-relaxed">
+              {focusTips[tipIndex]}
             </div>
+            <button type="button" onClick={() => setTipIndex(i => (i + 1) % focusTips.length)}
+              className="mt-1 px-3 py-2 text-xs text-gold hover:underline focus-visible:outline-gold">
+              Next tip <span aria-hidden="true">→</span>
+            </button>
           </div>
 
           <div role="group" aria-label="Flight controls" className="grid grid-cols-2 gap-3">
