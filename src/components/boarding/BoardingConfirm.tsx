@@ -1,7 +1,11 @@
+import BrainfmLink from '../shared/BrainfmLink';
+import { placementEnabled } from '../../lib/brainfm';
 import React from 'react';
 import { motion } from 'framer-motion';
 import { useFlightStore } from '../../store/flightStore';
 import BoardingPassCard from './BoardingPassCard';
+
+const showPartner = placementEnabled('boarding_pass');
 
 const BoardingConfirm: React.FC = () => {
   const { departure, destination, flightInfo, durationMinutes, startFlight, setPhase, savedFlight } = useFlightStore();
@@ -32,7 +36,7 @@ const BoardingConfirm: React.FC = () => {
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6 }}
-          className="text-center mb-10"
+          className={showPartner ? "text-center mb-6" : "text-center mb-10"}
         >
           <button
             onClick={() => setPhase('departures')}
@@ -68,6 +72,7 @@ const BoardingConfirm: React.FC = () => {
               flightInfo={flightInfo}
               durationMinutes={durationMinutes}
               index={0}
+              amenity={showPartner && <BrainfmLink placement="boarding_pass" />}
               onSelect={handleBoard}
             />
           </motion.div>
