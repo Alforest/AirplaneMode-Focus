@@ -10,6 +10,7 @@ interface BoardingPassCardProps {
   flightInfo: FlightInfo;
   durationMinutes: number;
   index: number;
+  amenity?: React.ReactNode;
   onSelect: () => void;
 }
 
@@ -48,6 +49,7 @@ const BoardingPassCard: React.FC<BoardingPassCardProps> = ({
   flightInfo,
   durationMinutes,
   index,
+  amenity,
   onSelect,
 }) => {
   const now = new Date();
@@ -70,7 +72,6 @@ const BoardingPassCard: React.FC<BoardingPassCardProps> = ({
       animate="visible"
       whileHover={{ scale: 1.03, y: -6 }}
       whileTap={{ scale: 0.97 }}
-      onClick={onSelect}
       className="boarding-pass cursor-pointer group relative select-none"
       style={{ perspective: 1000, transformStyle: 'preserve-3d' }}
     >
@@ -104,7 +105,7 @@ const BoardingPassCard: React.FC<BoardingPassCardProps> = ({
         </div>
 
         {/* Route */}
-        <div className="px-6 py-6">
+        <div className={amenity ? "px-6 py-4" : "px-6 py-6"}>
           <div className="flex items-center justify-between gap-4">
             {/* Origin */}
             <div className="text-center flex-1">
@@ -175,12 +176,13 @@ const BoardingPassCard: React.FC<BoardingPassCardProps> = ({
         </div>
 
         {/* Passenger name */}
-        <div className="px-6 pb-5">
+        <div className={amenity ? "px-6 pb-3" : "px-6 pb-5"}>
           <div className="font-mono text-muted-white/20 text-xs uppercase tracking-widest mb-1">Passenger</div>
           <div className="font-sans text-muted-white/60 text-sm tracking-wide">
             {flightInfo.passengerName}
           </div>
         </div>
+        {amenity}
       </div>
 
       {/* Perforated tear line */}
@@ -215,16 +217,16 @@ const BoardingPassCard: React.FC<BoardingPassCardProps> = ({
       </div>
 
       {/* Select prompt */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        whileHover={{ opacity: 1 }}
-        className="absolute inset-0 flex items-center justify-center rounded-2xl"
+      <button
+        type="button"
+        onClick={onSelect}
+        className="absolute inset-0 flex items-center justify-center rounded-2xl opacity-0 hover:opacity-100 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-gold"
         style={{ background: 'rgba(240,192,64,0.05)' }}
       >
-        <div className="bg-gold text-navy font-mono font-bold px-6 py-2 rounded-full text-sm tracking-widest uppercase">
+        <span className="bg-gold text-navy font-mono font-bold px-6 py-2 rounded-full text-sm tracking-widest uppercase">
           Board This Flight
-        </div>
-      </motion.div>
+        </span>
+      </button>
     </motion.div>
   );
 };

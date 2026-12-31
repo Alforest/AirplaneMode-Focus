@@ -2,6 +2,8 @@ import { useAuthStore } from '../../store/authStore';
 import AccountButton from '../account/AccountButton';
 import ResumeFlightCard from './ResumeFlightCard';
 import PersonalWelcome from '../account/PersonalWelcome';
+import BrainfmLink from '../shared/BrainfmLink';
+import { placementEnabled } from '../../lib/brainfm';
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import CloudBackground from '../shared/CloudBackground';
@@ -42,6 +44,8 @@ const Clock: React.FC = () => {
   );
 };
 
+const showPartner = placementEnabled('homepage');
+
 const Hero: React.FC = () => {
   const accountId = useAuthStore(state => state.user?.id);
   return (
@@ -72,14 +76,6 @@ const Hero: React.FC = () => {
           />
         </svg>
       </motion.div>
-
-      <a
-        href="./blog/keeping-focusflight-online/"
-        className="relative z-10 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-b border-gold/20 bg-midnight px-4 py-3 text-center text-sm text-muted-white hover:bg-gold/10 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold"
-      >
-        <span>To keep FocusFlight online, I may test a banner ad starting January 10, 2027.</span>
-        <span className="font-medium text-gold underline underline-offset-4">Read my note and share feedback <span aria-hidden="true">→</span></span>
-      </a>
 
       {/* Top bar — airline lockup · terminal + clock */}
       <motion.header
@@ -143,6 +139,7 @@ const Hero: React.FC = () => {
               transition={{ duration: 0.8, delay: 0.55 }}
             >
               <InputForm key={accountId ?? 'guest'} />
+              {showPartner && <BrainfmLink placement="homepage" />}
             </motion.div>
           </div>
 

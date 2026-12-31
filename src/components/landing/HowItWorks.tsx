@@ -133,6 +133,9 @@ const HowItWorks: React.FC = () => {
             <a href="plan-a-focus-session/" className="font-mono text-muted-white/60 hover:text-gold text-xs uppercase tracking-[0.15em] transition-colors px-2 py-2 focus-visible:outline focus-visible:outline-gold rounded">
               Focus session guide
             </a>
+            <a href="blog/keeping-focusflight-online/" className="font-mono text-muted-white/60 hover:text-gold text-xs uppercase tracking-[0.15em] transition-colors px-2 py-2 focus-visible:outline focus-visible:outline-gold rounded">
+              Creator’s note
+            </a>
             <a href="#contact" className="font-mono text-muted-white/60 hover:text-gold text-xs uppercase tracking-[0.15em] transition-colors px-2 py-2 focus-visible:outline focus-visible:outline-gold rounded">
               Contact
             </a>
